@@ -68,6 +68,8 @@ php cli/tracker.php --file /tmp/candidaturas-teste.json summary
 
 Por padrão, o catálogo reside em `~/.gx-candidaturas/candidaturas.json` (ou no caminho definido por `GX_APPLICATIONS_FILE`). É um protótipo local sem criptografia, autenticação ou acesso multiusuário; não armazene senhas nem dados reais de recrutadores no GitHub.
 
+A CLI serializa alterações concorrentes ao mesmo catálogo local com um arquivo auxiliar `.lock` ao lado do JSON. Ele não guarda candidaturas e deve permanecer no lugar enquanto houver processos usando o catálogo. Para alterações concorrentes pela biblioteca, use `Storage::update()`; `Storage::save()` apenas substitui um documento completo.
+
 O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e um arquivo de até **1 MB**. A busca textual é simples; não implementa sincronização com plataformas de vagas nem notificação de empregadores.
 
 ## API reutilizável
