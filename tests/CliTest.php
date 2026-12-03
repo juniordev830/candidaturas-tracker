@@ -159,8 +159,38 @@ try {
     [$exit] = cli(['invalid-command']);
     expectCli($exit !== 0, 'bad command rejected');
 
-    echo "CLI: 20 scenarios passed.\n";
+    // With a lock held by another writer, a CLI update must not finish yet.
+    $guard = fopen($database . '.lock', 'c');
+    expectCli(is_resource($guard) && flock($guard, LOCK_EX), 'acquire test lock');
+    $process = null;
+    try {
+        $process = proc_open(
+            [PHP_BINARY, dirname(__DIR__) . '/cli/tracker.php', '--file', $database,
+             'add', 'job-parallel', 'Empresa Fictícia', 'Dev', '2026-10-07'],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, $folder
+        );
+        expectCli(is_resource($process), 'concurrent CLI starts');
+        $read = [$pipes[1]];
+        $write = $errors = null;
+        expectCli(stream_select($read, $write, $errors, 0, 400000) === 0,
+            'CLI waits for the catalog update lock');
+    } finally {
+        flock($guard, LOCK_UN);
+        fclose($guard);
+        if (is_resource($process)) {
+            $stdout = stream_get_contents($pipes[1]);
+            fclose($pipes[1]);
+            fclose($pipes[2]);
+            $status = proc_close($process);
+        }
+    }
+    expectCli($status === 0 && str_contains($stdout, 'job-parallel'), 'add completes after unlock');
+    $updated = json_decode(cli(['summary'])[1], true, 32, JSON_THROW_ON_ERROR);
+    expectCli($updated['total'] === 2, 'both records survive');
+
+    echo "CLI: 21 scenarios passed.\n";
 } finally {
+    @unlink($database . ".lock");
     @unlink($database);
     @rmdir($folder);
 }

@@ -61,6 +61,26 @@ final class Storage
         return Applications::validateRegistry($document['applications']);
     }
 
+    /** Run a local read-modify-write while holding the catalog's writer lock. */
+    public static function update(callable $modify, ?string $filename = null): int
+    {
+        $path = $filename ?? self::defaultPath();
+        self::ensureDirectory(dirname($path));
+        $lock = fopen($path . '.lock', 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
+        }
+        try {
+            if (!flock($lock, LOCK_EX)) {
+                throw new RuntimeException('Não foi possível travar o catálogo.');
+            }
+            // Keep the lock file in place so waiting writers share the same lock.
+            return self::save($modify(self::load($path)), $path);
+        } finally {
+            fclose($lock);
+        }
+    }
+
     public static function save(array $records, ?string $filename = null): int
     {
         $registry = Applications::validateRegistry($records);
@@ -77,10 +97,7 @@ final class Storage
             throw new InvalidArgumentException('Catálogo excede 1 MB.');
         }
         $directory = dirname($path);
-        if (!is_dir($directory) &&
-            !mkdir($directory, 0700, true) && !is_dir($directory)) {
-            throw new RuntimeException('Falha ao criar diretório.');
-        }
+        self::ensureDirectory($directory);
         $temp = tempnam($directory, '.gx-app-');
         if ($temp === false) {
             throw new RuntimeException('Não foi possível criar arquivo temporário.');
@@ -100,5 +117,13 @@ final class Storage
             }
         }
         return count($registry);
+    }
+
+    private static function ensureDirectory(string $directory): void
+    {
+        if (!is_dir($directory) &&
+            !@mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new RuntimeException('Falha ao criar diretório.');
+        }
     }
 }

@@ -63,7 +63,9 @@ function run(array $args): int
         return 0;
     }
 
-    $registry = Storage::load($path);
+    if (!in_array($command, ['add', 'advance', 'remove'], true)) {
+        $registry = Storage::load($path);
+    }
     switch ($command) {
         case 'add':
             if (count($values) < 4 || count($values) > 6) {
@@ -74,7 +76,7 @@ function run(array $args): int
                 $values[4] ?? 'outro',
                 isset($values[5]) ? number($values[5], 'salário') : null
             );
-            Storage::save(Applications::add($registry, $item), $path);
+            Storage::update(static fn(array $records): array => Applications::add($records, $item), $path);
             echo 'Candidatura adicionada: ' . $item['id'] . "\n";
             return 0;
 
@@ -82,8 +84,10 @@ function run(array $args): int
             if (count($values) !== 3) {
                 throw new InvalidArgumentException('Uso: advance ID ETAPA DATA');
             }
-            Storage::save(
-                Applications::advanceById($registry, $values[0], $values[1], $values[2]),
+            Storage::update(
+                static fn(array $records): array => Applications::advanceById(
+                    $records, $values[0], $values[1], $values[2]
+                ),
                 $path
             );
             echo "Etapa atualizada: {$values[0]} => {$values[1]}\n";
@@ -93,7 +97,7 @@ function run(array $args): int
             if (count($values) !== 1) {
                 throw new InvalidArgumentException('Uso: remove ID');
             }
-            Storage::save(Applications::remove($registry, $values[0]), $path);
+            Storage::update(static fn(array $records): array => Applications::remove($records, $values[0]), $path);
             echo "Candidatura excluída: {$values[0]}\n";
             return 0;
 
