@@ -260,7 +260,7 @@ final class Applications
             }
         );
         usort($filtered, static fn (array $a, array $b): int =>
-            [$b['data_envio'], $a['id']] <=> [$a['data_envio'], $b['id']]);
+            strcmp($b['data_envio'], $a['data_envio']) ?: strcmp($a['id'], $b['id']));
         return array_values($filtered);
     }
 
@@ -291,7 +291,7 @@ final class Applications
             $bHistory = $b['historico'];
             $aLast = $aHistory === [] ? $a['data_envio'] : $aHistory[count($aHistory) - 1]['data'];
             $bLast = $bHistory === [] ? $b['data_envio'] : $bHistory[count($bHistory) - 1]['data'];
-            return [$aLast, $a['id']] <=> [$bLast, $b['id']];
+            return strcmp($aLast, $bLast) ?: strcmp($a['id'], $b['id']);
         });
         return $result;
     }
@@ -342,8 +342,9 @@ final class Applications
             ];
         }
         usort($result, static fn (array $a, array $b): int =>
-            [$b['dias_sem_atualizacao'], $a['ultima_atualizacao'], $a['id']] <=>
-            [$a['dias_sem_atualizacao'], $b['ultima_atualizacao'], $b['id']]);
+            ($b['dias_sem_atualizacao'] <=> $a['dias_sem_atualizacao']) ?:
+            strcmp($a['ultima_atualizacao'], $b['ultima_atualizacao']) ?:
+            strcmp($a['id'], $b['id']));
         return array_slice($result, 0, $limit);
     }
 
