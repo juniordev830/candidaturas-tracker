@@ -39,6 +39,33 @@ try {
     [$exit, $text] = cli(['help']);
     expectCli($exit === 0 && str_contains($text, 'candidaturas'), 'help');
 
+    // IDs são texto, mesmo quando têm o mesmo valor numérico.
+    foreach ([['2', '1a', '1', '01', '10'], ['10', '01', '1', '1a', '2']] as $ids) {
+        file_put_contents($database, '{"version":1,"applications":[]}');
+        foreach ($ids as $id) {
+            [$exit, , $error] = cli(['add', $id, 'Empresa Fictícia', 'Cargo Teste', '2026-10-01']);
+            expectCli($exit === 0, 'add textual ID: ' . $error);
+        }
+        $unchanged = file_get_contents($database);
+        [$exit, $rows] = cli(['list']);
+        preg_match_all('/^(\S+) \|/m', $rows, $listedIds);
+        expectCli($exit === 0 && $listedIds[1] === ['01', '1', '10', '1a', '2'],
+            'list breaks equal-date ties by textual ID');
+        [$exit, $rows] = cli(['overdue', '2026-10-20']);
+        preg_match_all('/^(\S+) \|/m', $rows, $overdueIds);
+        expectCli($exit === 0 && $overdueIds[1] === ['01', '1', '10', '1a', '2'],
+            'overdue breaks equal-date ties by textual ID');
+        [$exit, $rows] = cli(['followup', '2026-10-20', '14', '1']);
+        expectCli($exit === 0 && str_contains($rows, "\n01 |") && !str_contains($rows, "\n1 |"),
+            'follow-up limit picks the same ID in any input order');
+        [$exit, $rows] = cli(['followup-csv', '2026-10-20', '14', '1']);
+        expectCli($exit === 0 && str_contains($rows, "\n01,") && !str_contains($rows, "\n1,"),
+            'follow-up CSV agrees with text ranking');
+        expectCli(file_get_contents($database) === $unchanged, 'reports preserve catalog bytes');
+    }
+    // The rest of the suite starts from an empty catalog.
+    file_put_contents($database, '{"version":1,"applications":[]}');
+
     [$exit, $text] = cli([
         'add', 'job-01', 'Empresa Fictícia', 'Backend Júnior',
         '2026-10-01', 'portal', '300000',

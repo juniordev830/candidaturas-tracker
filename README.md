@@ -95,7 +95,7 @@ Ainda não definida.
 
 Consulte o [guia de validação e manutenção](docs/GUIA_DE_VALIDACAO.md) para reproduzir testes, entender as limitações e revisar mudanças com segurança.
 
-A API `validateRegistry` exige uma lista indexada de candidaturas (não um mapa associativo), evitando aceitar JSON com formato incorreto. `overdue` apresenta resultados da última atualização mais antiga para a mais recente, com desempate por ID; nenhuma ordem prévia do arquivo afeta a prioridade.
+A API `validateRegistry` exige uma lista indexada de candidaturas (não um mapa associativo), evitando aceitar JSON com formato incorreto. `overdue` apresenta resultados da última atualização mais antiga para a mais recente, com desempate pelo ID como texto, sem conversão para número (por exemplo, `01` vem antes de `1`, e `10` antes de `2`). Em empates, a ordem dos registros no arquivo não afeta `list`, `overdue`, `followup` nem suas exportações CSV.
 
 ## Código e roteiro de estudo
 
