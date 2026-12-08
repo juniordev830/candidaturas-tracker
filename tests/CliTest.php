@@ -188,7 +188,42 @@ try {
     $updated = json_decode(cli(['summary'])[1], true, 32, JSON_THROW_ON_ERROR);
     expectCli($updated['total'] === 2, 'both records survive');
 
-    echo "CLI: 21 scenarios passed.\n";
+    // Use only the synthetic record prepared above in this test's temp directory.
+    $valid = json_decode(file_get_contents($database), false, 32, JSON_THROW_ON_ERROR);
+    $sample = $valid->applications[0];
+    $thisStage = ['data' => '2026-10-08', 'para' => 'triagem', 'de' => 'enviada'];
+    $withHistory = (object) [...(array) $sample, 'etapa' => 'triagem', 'historico' => [$thisStage]];
+    $badLists = [
+        'empty catalog object' => [(object) [], 'Formato ou versão do catálogo inválida.'],
+        'numbered catalog object' => [(object) [$sample], 'Formato ou versão do catálogo inválida.'],
+        'empty history object' => [[(object) [...(array) $sample, 'historico' => (object) []]], 'Histórico inválido.'],
+        'numbered history object' => [[(object) [...(array) $withHistory, 'historico' => (object) [$thisStage]]], 'Histórico inválido.'],
+    ];
+    $shapeFailures = [];
+    foreach ($badLists as $label => [$records, $message]) {
+        $fixture = json_encode(['version' => 1, 'applications' => $records], JSON_THROW_ON_ERROR);
+        file_put_contents($database, $fixture);
+        foreach ([['summary'], ['add', 'job-shape', 'Empresa Teste', 'Cargo Teste', '2026-10-09']] as $command) {
+            [$exit, $stdout, $stderr] = cli($command);
+            if ($exit !== 2 || $stdout !== '' || !str_contains($stderr, $message)
+                || file_get_contents($database) !== $fixture) {
+                $shapeFailures[] = $label . ': ' . $command[0];
+            }
+        }
+    }
+    expectCli($shapeFailures === [], 'reject malformed list shapes without rewriting: '
+        . implode(', ', $shapeFailures));
+
+    $legacy = "\xEF\xBB\xBF" . json_encode(
+        ['version' => 1, 'applications' => [$withHistory]], JSON_THROW_ON_ERROR
+    );
+    file_put_contents($database, $legacy);
+    [$exit, $stdout] = cli(['summary']);
+    expectCli($exit === 0 && json_decode($stdout, true, 32, JSON_THROW_ON_ERROR)['por_etapa']['triagem'] === 1,
+        'valid ordered history list, reordered object keys and BOM continue readable');
+    expectCli(file_get_contents($database) === $legacy, 'valid fixture unchanged by summary');
+
+    echo "CLI: 26 scenarios passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

@@ -8,6 +8,7 @@ require_once __DIR__ . '/Applications.php';
 use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
+use stdClass;
 
 final class Storage
 {
@@ -48,17 +49,34 @@ final class Storage
             if (str_starts_with($body, "\xEF\xBB\xBF")) {
                 $body = substr($body, 3);
             }
-            $document = json_decode($body, true, 64, JSON_THROW_ON_ERROR);
+            // Keep JSON objects distinct from lists, including {} and {"0": ...}.
+            $document = json_decode($body, false, 64, JSON_THROW_ON_ERROR);
         } catch (JsonException $error) {
             throw new InvalidArgumentException('JSON inválido.', 0, $error);
         }
-        if (!is_array($document) ||
-            ($document['version'] ?? null) !== self::VERSION ||
-            !isset($document['applications']) ||
-            !is_array($document['applications'])) {
+        if (!$document instanceof stdClass ||
+            ($document->version ?? null) !== self::VERSION ||
+            !is_array($document->applications ?? null)) {
             throw new InvalidArgumentException('Formato ou versão do catálogo inválida.');
         }
-        return Applications::validateRegistry($document['applications']);
+        $records = [];
+        foreach ($document->applications as $record) {
+            if (!$record instanceof stdClass) {
+                throw new InvalidArgumentException('Registro inválido.');
+            }
+            if (!is_array($record->historico ?? null)) {
+                throw new InvalidArgumentException('Histórico inválido.');
+            }
+            $events = [];
+            foreach ($record->historico as $event) {
+                if (!$event instanceof stdClass) {
+                    throw new InvalidArgumentException('Evento do histórico inválido.');
+                }
+                $events[] = (array) $event;
+            }
+            $records[] = [...(array) $record, 'historico' => $events];
+        }
+        return Applications::validateRegistry($records);
     }
 
     /** Run a local read-modify-write while holding the catalog's writer lock. */
