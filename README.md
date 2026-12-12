@@ -10,7 +10,7 @@ A implementação original de transições em `main.php` foi mantida. A expansã
 
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
-- Histórico cronológico das transições, sem permitir datas anteriores ao último evento.
+- Histórico cronológico das transições, consultável por ID no terminal com `history ID`.
 - Filtros por etapa e pesquisa por empresa, cargo ou ID, sem diferenciar letras maiúsculas de minúsculas, inclusive acentos em português (por exemplo, `ÁGUA` é encontrada por `água`). A busca mantém a diferença entre termos com e sem acento (`ação` e `acao`).
 - Lista de candidaturas ativas há determinado número de dias sem atualização; não envia mensagens automaticamente.
 - Priorização de retornos pendentes por dias sem atualização, sem enviar contatos ou alterar registros.
@@ -40,6 +40,7 @@ php cli/tracker.php add teste-002 "Loja Fictícia" "Suporte N1" 2026-11-08
 php cli/tracker.php advance teste-001 triagem 2026-11-09
 php cli/tracker.php list
 php cli/tracker.php list triagem
+php cli/tracker.php history teste-001
 php cli/tracker.php overdue 2026-11-30 14
 php cli/tracker.php followup 2026-11-30 14 10
 php cli/tracker.php followup-csv 2026-11-30 14 10 > retornos-privados.csv
@@ -51,6 +52,10 @@ php cli/tracker.php remove teste-002
 ```
 
 O valor `300000` significa **R$ 3.000,00** em centavos, e não uma garantia de salário. O comando `csv [ETAPA|all] [BUSCA]` exporta apenas as candidaturas que combinam com o filtro, com cabeçalho mesmo quando não há resultados. A exportação reutiliza a busca de `list` e protege células que poderiam ser interpretadas como fórmulas por planilhas. O arquivo CSV pode conter dados de vagas e empresas; mantenha-o privado.
+
+`history ID` mostra a data de envio e cada mudança de etapa em ordem
+cronológica, sem expor salário ou notas e sem gravar alterações no catálogo.
+Use o ID exatamente como foi cadastrado.
 
 `followup` retorna as candidaturas ativas que ultrapassaram a janela informada,
 da mais antiga para a mais recente. A data é sempre explícita no comando para

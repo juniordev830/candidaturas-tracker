@@ -20,6 +20,7 @@ function usage(): string
         '  advance ID ETAPA AAAA-MM-DD',
         '  remove ID',
         '  list [ETAPA|all] [BUSCA]',
+        '  history ID',
         '  overdue AAAA-MM-DD [DIAS]',
         '  followup AAAA-MM-DD [DIAS] [LIMITE]',
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
@@ -116,6 +117,22 @@ function run(array $args): int
                 ]) . "\n";
             }
             return 0;
+
+        case 'history':
+            if (count($values) !== 1) {
+                throw new InvalidArgumentException('Uso: history ID');
+            }
+            foreach ($registry as $item) {
+                if ($item['id'] !== $values[0]) {
+                    continue;
+                }
+                echo "Histórico: {$item['id']}\n{$item['data_envio']} | enviada\n";
+                foreach ($item['historico'] as $event) {
+                    echo "{$event['data']} | {$event['de']} → {$event['para']}\n";
+                }
+                return 0;
+            }
+            throw new InvalidArgumentException('Candidatura não encontrada.');
 
         case 'overdue':
             if (count($values) < 1 || count($values) > 2) {
