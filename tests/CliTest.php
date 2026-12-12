@@ -90,6 +90,21 @@ try {
     expectCli(str_contains($text, 'job-01') && !str_contains($text, 'job-02'),
         'filter current stage');
 
+    $beforeHistory = file_get_contents($database);
+    [$exit, $text, $errors] = cli(['history', 'job-01']);
+    expectCli($exit === 0 && $errors === '' && $text ===
+        "Histórico: job-01\n2026-10-01 | enviada\n2026-10-03 | enviada → triagem\n" .
+        "2026-10-06 | triagem → entrevista\n", 'history lists submission and ordered transitions');
+    [$exit, $text] = cli(['history', 'job-02']);
+    expectCli($exit === 0 && $text === "Histórico: job-02\n2026-10-05 | enviada\n",
+        'history shows initial submission without transitions');
+    foreach ([[], ['job-01', 'extra'], ['JOB-01'], ['inexistente']] as $args) {
+        [$exit, $text, $errors] = cli(['history', ...$args]);
+        expectCli($exit === 2 && $text === '' && $errors !== '',
+            'history rejects malformed inputs and unknown exact IDs');
+    }
+    expectCli(file_get_contents($database) === $beforeHistory, 'history is read-only');
+
     [$exit, $text] = cli(['overdue', '2026-11-01', '14']);
     expectCli($exit === 0 && str_contains($text, '2'), 'stale active applications');
 
