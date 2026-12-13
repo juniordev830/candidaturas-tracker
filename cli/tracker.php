@@ -24,7 +24,7 @@ function usage(): string
         '  overdue AAAA-MM-DD [DIAS]',
         '  followup AAAA-MM-DD [DIAS] [LIMITE]',
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
-        '  summary',
+        '  summary [ETAPA|all] [BUSCA]',
         '  csv [ETAPA|all] [BUSCA]',
         '  help',
         '',
@@ -173,10 +173,13 @@ function run(array $args): int
             return 0;
 
         case 'summary':
-            if ($values !== []) {
-                throw new InvalidArgumentException('summary não recebe argumentos.');
+            if (count($values) > 2) {
+                throw new InvalidArgumentException('Uso: summary [ETAPA|all] [BUSCA]');
             }
-            $summary = Applications::summary($registry);
+            $selected = $values === [] ? $registry : Applications::filter(
+                $registry, $values[0], $values[1] ?? ''
+            );
+            $summary = Applications::summary($selected);
             echo json_encode($summary,
                 JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
             return 0;

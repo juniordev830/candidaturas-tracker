@@ -119,6 +119,25 @@ try {
     expectCli($exit === 0 && $summary['total'] === 2, 'summary count');
     expectCli($summary['por_etapa']['entrevista'] === 1, 'stage summary');
 
+    $beforeFilteredSummary = file_get_contents($database);
+    [$exit, $text, $errors] = cli(['summary', 'entrevista', 'FICTÍCIA']);
+    expectCli($exit === 0 && $errors === '', 'summary accepts a stage and an accented search');
+    $filteredSummary = json_decode($text, true, 32, JSON_THROW_ON_ERROR);
+    expectCli($filteredSummary['total'] === 1 && $filteredSummary['ativas'] === 1
+        && $filteredSummary['por_etapa']['entrevista'] === 1
+        && $filteredSummary['por_etapa']['enviada'] === 0, 'summary counts only matched applications');
+    [$exit, $text] = cli(['summary', 'all', 'Loja']);
+    expectCli($exit === 0 && json_decode($text, true, 32, JSON_THROW_ON_ERROR)['por_etapa']['enviada'] === 1,
+        'summary accepts a search across all stages');
+    [$exit, $text] = cli(['summary', 'contratada', 'FICTÍCIA']);
+    expectCli($exit === 0 && json_decode($text, true, 32, JSON_THROW_ON_ERROR)['total'] === 0,
+        'summary returns zero for an empty match');
+    foreach ([['summary', 'etapa-invalida'], ['summary', 'all', 'Loja', 'extra']] as $args) {
+        [$exit, $text, $errors] = cli($args);
+        expectCli($exit === 2 && $text === '' && $errors !== '', 'summary rejects invalid filters');
+    }
+    expectCli(file_get_contents($database) === $beforeFilteredSummary, 'summary filters are read-only');
+
     [$exit, $text] = cli(['csv']);
     expectCli($exit === 0 && str_contains($text, 'empresa,cargo'), 'CSV header');
     expectCli(substr_count($text, "\n") === 3, 'CSV rows');
@@ -265,7 +284,7 @@ try {
         'valid ordered history list, reordered object keys and BOM continue readable');
     expectCli(file_get_contents($database) === $legacy, 'valid fixture unchanged by summary');
 
-    echo "CLI: 26 scenarios passed.\n";
+    echo "CLI: 30 scenarios passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);
