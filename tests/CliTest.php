@@ -7,20 +7,22 @@ if (!mkdir($folder, 0700, true)) {
 }
 $database = $folder . '/applications.json';
 
-function cli(array $args): array
+function cli(array $args, string $input = ''): array
 {
     global $database, $folder;
     $command = [PHP_BINARY, dirname(__DIR__) . '/cli/tracker.php', '--file', $database, ...$args];
     $pipes = [];
     $process = proc_open(
         $command,
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         $folder
     );
     if (!is_resource($process)) {
         throw new RuntimeException('CLI could not start.');
     }
+    fwrite($pipes[0], $input);
+    fclose($pipes[0]);
     $output = stream_get_contents($pipes[1]);
     $errors = stream_get_contents($pipes[2]);
     fclose($pipes[1]);
@@ -98,6 +100,33 @@ try {
     [$exit, $text] = cli(['history', 'job-02']);
     expectCli($exit === 0 && $text === "Histórico: job-02\n2026-10-05 | enviada\n",
         'history shows initial submission without transitions');
+    [$exit, $stdout, $stderr] = cli(['note', 'job-01']);
+    expectCli($exit === 0 && $stdout === '' && $stderr === '', 'read an empty note');
+    $note = "Confirmar horário.\nLevar portfólio.";
+    [$exit, $stdout, $stderr] = cli(['note', 'job-01', '--stdin'], $note);
+    expectCli($exit === 0 && !str_contains($stdout, $note) && $stderr === '', 'save a private note');
+    [$exit, $stdout, $stderr] = cli(['note', 'job-01']);
+    expectCli($exit === 0 && $stdout === $note && $stderr === '', 'read a multiline accented note');
+    $notedCatalog = file_get_contents($database);
+    $notedRecords = json_decode($notedCatalog, true, 64, JSON_THROW_ON_ERROR);
+    $notedRecords['applications'][0]['notas'] = '';
+    expectCli($notedRecords === json_decode($beforeHistory, true, 64, JSON_THROW_ON_ERROR),
+        'writing a note only changes its record notes, not the stage or history');
+    foreach (['list', 'csv', 'history'] as $report) {
+        [$exit, $stdout] = cli($report === 'history' ? ['history', 'job-01'] : [$report]);
+        expectCli($exit === 0 && !str_contains($stdout, 'Confirmar horário'), 'note is private in ' . $report);
+    }
+    foreach ([['job-01', '--stdin', str_repeat('x', 1001)], ['inexistente', '--stdin', 'nota']] as $invalid) {
+        [$id, $mode, $input] = $invalid;
+        [$exit, $stdout, $stderr] = cli(['note', $id, $mode], $input);
+        expectCli($exit === 2 && $stdout === '' && $stderr !== '' &&
+            file_get_contents($database) === $notedCatalog, 'rejected note does not change catalog');
+    }
+    [$exit, , $stderr] = cli(['note', 'job-01', '--stdin']);
+    expectCli($exit === 0 && $stderr === '', 'empty stdin clears the note');
+    [$exit, $stdout] = cli(['note', 'job-01']);
+    expectCli($exit === 0 && $stdout === '' && file_get_contents($database) === $beforeHistory,
+        'cleared note and original catalog bytes');
     foreach ([[], ['job-01', 'extra'], ['JOB-01'], ['inexistente']] as $args) {
         [$exit, $text, $errors] = cli(['history', ...$args]);
         expectCli($exit === 2 && $text === '' && $errors !== '',
@@ -284,7 +313,7 @@ try {
         'valid ordered history list, reordered object keys and BOM continue readable');
     expectCli(file_get_contents($database) === $legacy, 'valid fixture unchanged by summary');
 
-    echo "CLI: 30 scenarios passed.\n";
+    echo "CLI: 31 scenarios passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

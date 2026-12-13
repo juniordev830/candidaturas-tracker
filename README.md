@@ -60,6 +60,13 @@ O valor `300000` significa **R$ 3.000,00** em centavos, e não uma garantia de s
 cronológica, sem expor salário ou notas e sem gravar alterações no catálogo.
 Use o ID exatamente como foi cadastrado.
 
+`note ID` lê a observação privada daquela candidatura sem editar o arquivo.
+Para substituir a observação, use `note ID --stdin < arquivo.txt`. O texto é
+gravado como recebido, em UTF-8 e com até 1.000 bytes. Uma entrada vazia limpa
+a observação. A nota não altera etapa, histórico ou urgência de retorno e não
+é exibida em listagens, CSV ou na API HTTP. Mantenha o arquivo de entrada e o
+catálogo fora do repositório.
+
 `followup` retorna as candidaturas ativas que ultrapassaram a janela informada,
 da mais antiga para a mais recente. A data é sempre explícita no comando para
 que a lista seja reproduzível; nenhum contato é enviado automaticamente.
