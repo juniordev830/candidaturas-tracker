@@ -21,6 +21,7 @@ function usage(): string
         '  remove ID',
         '  list [ETAPA|all] [BUSCA]',
         '  history ID',
+        '  note ID [--stdin]',
         '  overdue AAAA-MM-DD [DIAS]',
         '  followup AAAA-MM-DD [DIAS] [LIMITE]',
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
@@ -64,7 +65,8 @@ function run(array $args): int
         return 0;
     }
 
-    if (!in_array($command, ['add', 'advance', 'remove'], true)) {
+    $writeNote = $command === 'note' && ($values[1] ?? null) === '--stdin';
+    if (!in_array($command, ['add', 'advance', 'remove'], true) && !$writeNote) {
         $registry = Storage::load($path);
     }
     switch ($command) {
@@ -133,6 +135,38 @@ function run(array $args): int
                 return 0;
             }
             throw new InvalidArgumentException('Candidatura não encontrada.');
+
+        case 'note':
+            if (count($values) !== 1 && (count($values) !== 2 || !$writeNote)) {
+                throw new InvalidArgumentException('Uso: note ID [--stdin]');
+            }
+            $id = $values[0];
+            if (!$writeNote) {
+                foreach ($registry as $item) {
+                    if ($item['id'] === $id) {
+                        echo $item['notas'];
+                        return 0;
+                    }
+                }
+                throw new InvalidArgumentException('Candidatura não encontrada.');
+            }
+
+            // Read one byte beyond the domain limit so oversized notes are rejected.
+            $note = stream_get_contents(STDIN, 1001);
+            if ($note === false) {
+                throw new RuntimeException('Falha ao ler a observação.');
+            }
+            Storage::update(static function (array $records) use ($id, $note): array {
+                foreach ($records as $index => $item) {
+                    if ($item['id'] === $id) {
+                        $records[$index]['notas'] = $note;
+                        return $records;
+                    }
+                }
+                throw new InvalidArgumentException('Candidatura não encontrada.');
+            }, $path);
+            echo "Observação atualizada: $id\n";
+            return 0;
 
         case 'overdue':
             if (count($values) < 1 || count($values) > 2) {
