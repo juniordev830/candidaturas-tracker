@@ -40,7 +40,9 @@ function number(string $value, string $field): int
     if (preg_match('/^[0-9]+$/D', $value) !== 1) {
         throw new InvalidArgumentException("$field deve ser inteiro não negativo.");
     }
-    $number = filter_var($value, FILTER_VALIDATE_INT);
+    // Treat padded values as base ten without casting (which can saturate on overflow).
+    $decimal = ltrim($value, '0');
+    $number = filter_var($decimal === '' ? '0' : $decimal, FILTER_VALIDATE_INT);
     if ($number === false || $number < 0) {
         throw new InvalidArgumentException("$field fora do intervalo.");
     }

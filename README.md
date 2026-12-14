@@ -54,7 +54,7 @@ php cli/tracker.php remove teste-002
 
 O comando `summary [ETAPA|all] [BUSCA]` retorna os indicadores em JSON para os mesmos filtros de `list`. Sem argumentos, mostra o catálogo completo; sem resultados, retorna os indicadores zerados. Use `all` para buscar em todas as etapas. O comando não altera o catálogo.
 
-O valor `300000` significa **R$ 3.000,00** em centavos, e não uma garantia de salário. O comando `csv [ETAPA|all] [BUSCA]` exporta apenas as candidaturas que combinam com o filtro, com cabeçalho mesmo quando não há resultados. A exportação reutiliza a busca de `list` e protege células que poderiam ser interpretadas como fórmulas por planilhas. O arquivo CSV pode conter dados de vagas e empresas; mantenha-o privado.
+O valor `300000` significa **R$ 3.000,00** em centavos, e não uma garantia de salário. A CLI aceita zeros à esquerda em valores e contagens, sempre em base dez. O comando `csv [ETAPA|all] [BUSCA]` exporta apenas as candidaturas que combinam com o filtro, com cabeçalho mesmo quando não há resultados. A exportação reutiliza a busca de `list` e protege células que poderiam ser interpretadas como fórmulas por planilhas. O arquivo CSV pode conter dados de vagas e empresas; mantenha-o privado.
 
 `history ID` mostra a data de envio e cada mudança de etapa em ordem
 cronológica, sem expor salário ou notas e sem gravar alterações no catálogo.

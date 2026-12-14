@@ -41,6 +41,22 @@ try {
     [$exit, $text] = cli(['help']);
     expectCli($exit === 0 && str_contains($text, 'candidaturas'), 'help');
 
+    [$exit, , $error] = cli(['add', 'zerado', 'Empresa Fictícia', 'Cargo Teste',
+        '2026-10-01', 'portal', '0001250']);
+    expectCli($exit === 0, 'padded decimal salary is accepted: ' . $error);
+    $stored = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
+    expectCli($stored['applications'][0]['salario_centavos'] === 1250,
+        'padded salary is stored in exact cents');
+    [$exit, $plain] = cli(['followup', '2026-10-20', '14', '1']);
+    [$paddedExit, $padded] = cli(['followup', '2026-10-20', '014', '001']);
+    expectCli($exit === 0 && $paddedExit === 0 && $plain === $padded,
+        'padded window and limit are decimal and preserve the report');
+    $original = file_get_contents($database);
+    [$exit, $output] = cli(['add', 'enorme', 'Empresa Fictícia', 'Cargo Teste',
+        '2026-10-01', 'portal', '000' . str_repeat('9', 30)]);
+    expectCli($exit === 2 && $output === '' && file_get_contents($database) === $original,
+        'padding does not bypass overflow validation or mutate the catalog');
+
     // IDs são texto, mesmo quando têm o mesmo valor numérico.
     foreach ([['2', '1a', '1', '01', '10'], ['10', '01', '1', '1a', '2']] as $ids) {
         file_put_contents($database, '{"version":1,"applications":[]}');
@@ -325,7 +341,7 @@ try {
         'updates refuse to discard unknown catalog metadata');
     expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
 
-    echo "CLI: 33 scenarios passed.\n";
+    echo "CLI: 34 scenarios passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);
