@@ -313,7 +313,19 @@ try {
         'valid ordered history list, reordered object keys and BOM continue readable');
     expectCli(file_get_contents($database) === $legacy, 'valid fixture unchanged by summary');
 
-    echo "CLI: 31 scenarios passed.\n";
+    $withMetadata = json_encode([
+        'version' => 1, 'applications' => [$withHistory], 'metadata' => ['source' => 'fixture'],
+    ], JSON_THROW_ON_ERROR);
+    file_put_contents($database, $withMetadata);
+    [$exit, $stdout] = cli(['summary']);
+    expectCli($exit === 0 && json_decode($stdout, true, 32, JSON_THROW_ON_ERROR)['por_etapa']['triagem'] === 1,
+        'summary still reads additional catalog metadata');
+    [$exit, $stdout, $stderr] = cli(['add', 'new-test', 'Fictícia', 'Teste', '2026-12-01']);
+    expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'campos desconhecidos'),
+        'updates refuse to discard unknown catalog metadata');
+    expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
+
+    echo "CLI: 33 scenarios passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

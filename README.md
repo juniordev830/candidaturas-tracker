@@ -102,6 +102,10 @@ $registro = Applications::advance($registro, 'triagem', '2026-11-09');
 print_r(Applications::summary([$registro]));
 ```
 
+Consultas continuam lendo catálogos com campos extras na raiz. Os comandos
+que alteram candidaturas recusam esses arquivos em vez de descartar os campos
+extras ao salvar.
+
 ## Licença
 
 Ainda não definida.

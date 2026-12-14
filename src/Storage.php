@@ -29,7 +29,11 @@ final class Storage
 
     public static function load(?string $filename = null): array
     {
-        $path = $filename ?? self::defaultPath();
+        return self::loadCatalog($filename ?? self::defaultPath());
+    }
+
+    private static function loadCatalog(string $path, bool $forUpdate = false): array
+    {
         if (!file_exists($path)) {
             return [];
         }
@@ -58,6 +62,9 @@ final class Storage
             ($document->version ?? null) !== self::VERSION ||
             !is_array($document->applications ?? null)) {
             throw new InvalidArgumentException('Formato ou versão do catálogo inválida.');
+        }
+        if ($forUpdate && array_diff(array_keys(get_object_vars($document)), ['version', 'applications']) !== []) {
+            throw new InvalidArgumentException('Catálogo contém campos desconhecidos; nenhuma alteração gravada.');
         }
         $records = [];
         foreach ($document->applications as $record) {
@@ -93,7 +100,7 @@ final class Storage
                 throw new RuntimeException('Não foi possível travar o catálogo.');
             }
             // Keep the lock file in place so waiting writers share the same lock.
-            return self::save($modify(self::load($path)), $path);
+            return self::save($modify(self::loadCatalog($path, forUpdate: true)), $path);
         } finally {
             fclose($lock);
         }
