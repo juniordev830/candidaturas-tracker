@@ -32,25 +32,42 @@ php tests/CliTest.php
 
 ## Exemplo no terminal
 
-Use apenas dados fictícios ao experimentar:
+A partir da raiz do clone, rode este exemplo em Bash. Ele usa duas vagas
+fictícias e um catálogo temporário: não lê nem altera o seu catálogo habitual.
 
 ```bash
-php cli/tracker.php add teste-001 "Empresa Exemplo" "Desenvolvedor PHP" 2026-11-08 portal 300000
-php cli/tracker.php add teste-002 "Loja Fictícia" "Suporte N1" 2026-11-08
-php cli/tracker.php advance teste-001 triagem 2026-11-09
-php cli/tracker.php list
-php cli/tracker.php list triagem
-php cli/tracker.php history teste-001
-php cli/tracker.php overdue 2026-11-30 14
-php cli/tracker.php followup 2026-11-30 14 10
-php cli/tracker.php followup-csv 2026-11-30 14 10 > retornos-privados.csv
-php cli/tracker.php summary
-php cli/tracker.php summary entrevista "Empresa Exemplo"
-php cli/tracker.php csv > candidaturas-privadas.csv
-php cli/tracker.php csv entrevista > entrevistas-privadas.csv
-php cli/tracker.php csv all "Empresa Fictícia" > empresa-privada.csv
-php cli/tracker.php remove teste-002
+(
+  set -e
+  demo=$(mktemp -d)
+  trap 'rm -f -- "$demo/candidaturas.json" "$demo/candidaturas.json.lock"; rmdir -- "$demo"' EXIT
+  tracker() { php cli/tracker.php --file "$demo/candidaturas.json" "$@"; }
+
+  tracker add teste-001 "Empresa Exemplo" "Desenvolvedor PHP" 2026-11-08 portal 300000
+  tracker add teste-002 "Loja Fictícia" "Suporte N1" 2026-11-22
+  tracker advance teste-001 triagem 2026-11-09
+  tracker list triagem
+  tracker history teste-001
+  tracker followup 2026-11-30 14 10
+)
 ```
+
+As últimas consultas devem mostrar:
+
+```text
+teste-001 | Empresa Exemplo | Desenvolvedor PHP | triagem | 2026-11-08
+Histórico: teste-001
+2026-11-08 | enviada
+2026-11-09 | enviada → triagem
+Prioridades de retorno: 1
+teste-001 | Empresa Exemplo | Desenvolvedor PHP | triagem | 2026-11-09 | 21 dias
+```
+
+A segunda vaga não aparece na lista de retorno: em 30/11, passaram apenas
+oito dias desde o envio. Para experimentar os outros comandos, adicione-os
+dentro do bloco, antes do parêntese final: `tracker overdue 2026-11-30 14`,
+`tracker summary`, `tracker csv triagem` ou `tracker remove teste-002`.
+O catálogo de demonstração e o arquivo auxiliar de bloqueio são descartados
+ao sair do bloco.
 
 O comando `summary [ETAPA|all] [BUSCA]` retorna os indicadores em JSON para os mesmos filtros de `list`. Sem argumentos, mostra o catálogo completo; sem resultados, retorna os indicadores zerados. Use `all` para buscar em todas as etapas. O comando não altera o catálogo.
 
