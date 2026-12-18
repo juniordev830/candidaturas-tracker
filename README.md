@@ -6,6 +6,35 @@ Ferramenta local em **PHP 8.3** para acompanhar candidaturas de emprego, control
 
 A implementação original de transições em `main.php` foi mantida. A expansão adiciona biblioteca reutilizável, persistência local, CLI e testes independentes.
 
+## Mapa de arquitetura
+
+<!-- mapa-arquitetura: referencia-2026-12-17 -->
+
+A CLI altera o catálogo local. A API Laravel é opcional e usa o mesmo modelo para consultas, sem oferecer rotas de escrita.
+
+```mermaid
+flowchart TD
+  subgraph APP["Componentes do projeto"]
+    CLI("Comandos de terminal<br/>cli/tracker.php")
+    API("API opcional de consulta<br/>laravel/routes/api.php")
+    D("Regras de candidatura<br/>src/Applications.php")
+    S("Persistência do catálogo JSON<br/>src/Storage.php")
+    C("Exportação CSV<br/>src/CsvExporter.php")
+    CLI -->|"valida valores e transições"| D
+    CLI -->|"consulta e atualiza o catálogo"| S
+    CLI -->|"exporta registros selecionados"| C
+    API -->|"consulta e resume candidaturas"| D
+    API -->|"lê o catálogo configurado"| S
+    S -->|"valida registros"| D
+  end
+  classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
+  class CLI,API,D,S,C card;
+  style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
+  linkStyle default stroke:#796394;
+```
+
+Código: [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
+
 ## Funcionalidades
 
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.
