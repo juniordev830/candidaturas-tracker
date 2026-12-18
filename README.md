@@ -30,7 +30,6 @@ flowchart TD
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
   class CLI,API,D,S,C card;
   style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
-  linkStyle default stroke:#796394;
 ```
 
 Código: [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
