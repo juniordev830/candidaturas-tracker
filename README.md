@@ -34,6 +34,8 @@ flowchart TD
 
 Código: [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
 
+A [API Laravel](laravel/README.md) também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto.
+
 ## Funcionalidades
 
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.

@@ -96,6 +96,10 @@ Route::get('/applications/follow-ups', function (Request $request) {
 Route::get('/applications/overdue', function (Request $request) {
     $date = $request->query('date', now()->toDateString());
     $daysRaw = $request->query('days', '14');
+    $summary = $request->query('resumo', '0');
+    if (!in_array($summary, ['0', '1'], true)) {
+        return response()->json(['error' => 'resumo deve ser 0 ou 1.'], 422);
+    }
     if (!is_string($date) || !is_string($daysRaw)) {
         return response()->json(['error' => 'Parâmetros devem ser valores simples.'], 422);
     }
@@ -109,6 +113,15 @@ Route::get('/applications/overdue', function (Request $request) {
     }
     try {
         $items = Applications::overdue($registry, $date, $days);
+        if ($summary === '1') {
+            $counts = [];
+            foreach ($items as $item) {
+                $stage = $item['etapa'];
+                $counts[$stage] = ($counts[$stage] ?? 0) + 1;
+            }
+            ksort($counts);
+            return response()->json(['date' => $date, 'total' => count($items), 'por_etapa' => (object) $counts]);
+        }
         return response()->json([
             'date' => $date,
             'items' => array_map('applicationSummaryFields', $items),
