@@ -45,6 +45,16 @@ try {
         $path = str_starts_with($query,'days') ? '/api/applications/overdue?' : '/api/applications?';
         http('GET',$path.$query,422,null,null,$auth);
     }
+    $before = file_get_contents($fixture);
+    http('GET','/api/applications/overdue?date=2026-11-28&resumo=1',200,null,
+        fn ($r) => payload($r) === ['date'=>'2026-11-28','total'=>1,'por_etapa'=>['enviada'=>1]],$auth);
+    http('GET','/api/applications/overdue?date=2026-11-01&resumo=1',200,null,
+        fn ($r) => payload($r)['total'] === 0 && str_contains($r->getContent(), '"por_etapa":{}'),$auth);
+    http('GET','/api/applications/overdue?date=2026-11-28&resumo=0',200,null,
+        fn ($r) => count(payload($r)['items']) === 1,$auth);
+    http('GET','/api/applications/overdue?resumo=sim',422,null,null,$auth);
+    http('GET','/api/applications/overdue?resumo[]=1',422,null,null,$auth);
+    if (file_get_contents($fixture) !== $before) throw new RuntimeException('O resumo alterou a fonte.');
     file_put_contents($fixture,'broken');
     http('GET','/api/applications',500,null,fn ($r) => payload($r) === ['error'=>'Não foi possível ler o catálogo local.'],$auth);
     Cache::store('array')->flush();
