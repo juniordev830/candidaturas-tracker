@@ -152,7 +152,11 @@ Por padrão, o catálogo reside em `~/.gx-candidaturas/candidaturas.json` (ou no
 
 A CLI serializa alterações concorrentes ao mesmo catálogo local com um arquivo auxiliar `.lock` ao lado do JSON. Ele não guarda candidaturas e deve permanecer no lugar enquanto houver processos usando o catálogo. Para alterações concorrentes pela biblioteca, use `Storage::update()`; `Storage::save()` apenas substitui um documento completo.
 
-O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e um arquivo de até **1 MB**. A busca textual é simples; não implementa sincronização com plataformas de vagas nem notificação de empregadores.
+O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e limita a leitura a **1.000.000 de bytes** (incluindo espaços e BOM). Chaves JSON duplicadas, inclusive equivalentes após decodificar escapes Unicode, são recusadas na CLI e API sem gravar alterações. O erro não divulga o nome da chave nem os valores. A busca textual é simples; não implementa sincronização com plataformas de vagas nem notificação de empregadores.
+
+## Preparação para distribuição comercial
+
+O CLI é executável localmente sem Composer, mas não é um release comercial. Antes de distribuí-lo, faltam a definição de licença do projeto (nenhum arquivo de licença declarado), pacote versionado com integridade verificável, testes em outras plataformas e procedimentos de backup e recuperação validados. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
 
 ## API reutilizável
 

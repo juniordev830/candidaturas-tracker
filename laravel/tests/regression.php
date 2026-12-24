@@ -66,6 +66,10 @@ try {
     http('GET','/api/applications/overdue?resumo=sim',422,null,null,$auth);
     http('GET','/api/applications/overdue?resumo[]=1',422,null,null,$auth);
     if (file_get_contents($fixture) !== $before) throw new RuntimeException('O resumo alterou a fonte.');
+    $ambiguous = '{"version":2,"version":1,"applications":[],"metadata":{"private":"nota fictícia"}}';
+    file_put_contents($fixture, $ambiguous);
+    http('GET','/api/applications',500,null,fn ($r) => payload($r) === ['error'=>'Não foi possível ler o catálogo local.'],$auth);
+    if (file_get_contents($fixture) !== $ambiguous) throw new RuntimeException('O catálogo ambíguo foi alterado.');
     file_put_contents($fixture,'broken');
     http('GET','/api/applications',500,null,fn ($r) => payload($r) === ['error'=>'Não foi possível ler o catálogo local.'],$auth);
     Cache::store('array')->flush();

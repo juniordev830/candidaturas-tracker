@@ -18,7 +18,7 @@ Usar somente dados fictícios e registrar comandos executados com resultados no 
 
 ## Cenários de regressão
 
-Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs, busca por acentos e neutralização de fórmulas no CSV.
+Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs e chaves JSON (inclusive escapes equivalentes), limites de leitura 999.999/1.000.000/1.000.001 bytes, ausência de mutação ao recusar JSON ambíguo, busca por acentos e neutralização de fórmulas no CSV.
 
 ## Próximo incremento
 

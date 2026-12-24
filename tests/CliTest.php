@@ -341,6 +341,41 @@ try {
         'updates refuse to discard unknown catalog metadata');
     expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
 
+    // Duplicate JSON keys must never silently discard records or private notes.
+    $duplicateDocuments = [
+        '{"version":2,"version":1,"applications":[]}',
+        '{"version":1,"applications":[],"applicatio\\u006es":[]}',
+        '{"version":1,"applications":[' . str_replace(
+            '"empresa":', '"empresa":"Empresa Privada Fictícia","empresa":',
+            json_encode($withHistory, JSON_THROW_ON_ERROR)) . ']}',
+        '{"version":1,"applications":[],"metadata":{"escapado":1,"escapad\\u006f":2}}',
+    ];
+    foreach ($duplicateDocuments as $fixture) {
+        file_put_contents($database, $fixture);
+        foreach ([['summary'], ['add', 'dup-test', 'Fictícia', 'Teste', '2026-12-01']] as $command) {
+            [$exit, $stdout, $stderr] = cli($command);
+            expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'chave repetida') &&
+                !str_contains($stderr, 'Empresa Privada Fictícia'), 'reject ambiguous JSON without leaking data');
+            expectCli(file_get_contents($database) === $fixture, 'duplicate JSON leaves bytes unchanged');
+        }
+    }
+    // Strings can contain bracket/colon syntax; escaped Unicode keys are legal once.
+    $fixture = '{"versi\\u006fn":1,"applications":[],"metadata":{"free":"{\\"x\\":1}","repeated":[{"a":1},{"a":2}]}}';
+    file_put_contents($database, $fixture);
+    expectCli(cli(['summary'])[0] === 0, 'valid escaped key, delimiters in string and distinct objects accepted');
+    expectCli(file_get_contents($database) === $fixture, 'valid metadata remains intact');
+
+    $minimal = '{"version":1,"applications":[]}';
+    foreach ([999_999, 1_000_000, 1_000_001] as $size) {
+        $fixture = $minimal . str_repeat(' ', $size - strlen($minimal));
+        file_put_contents($database, $fixture);
+        [$exit, $stdout, $stderr] = cli(['summary']);
+        expectCli($size <= 1_000_000 ? $exit === 0 : (
+            $exit === 2 && $stdout === '' && str_contains($stderr, 'Arquivo excede 1 MB.')
+        ), 'actual read respects inclusive byte ceiling');
+        expectCli(file_get_contents($database) === $fixture, 'size check does not alter input');
+    }
+
     // Resume metadata is an opaque local label: never included in reports.
     file_put_contents($database, '{"version":1,"applications":[]}');
     [$exit] = cli(['add', 'cv-legacy', 'Empresa Fictícia', 'QA', '2026-10-01']);
@@ -369,7 +404,7 @@ try {
     $stored = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
     expectCli(!array_key_exists('versao_curriculo', $stored['applications'][1]), 'cleared field omitted from JSON');
 
-    echo "CLI: 34 existing scenarios and 22 resume-version checks passed.\n";
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key and byte-limit regressions passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);
