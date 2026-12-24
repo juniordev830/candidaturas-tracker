@@ -28,6 +28,7 @@ function usage(): string
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
         '  summary [ETAPA|all] [BUSCA]',
         '  csv [ETAPA|all] [BUSCA]',
+        '  backup NOVO_ARQUIVO',
         '  help',
         '',
         'Etapas válidas: enviada, triagem, entrevista, proposta, contratada, rejeitada, retirada.',
@@ -65,6 +66,15 @@ function run(array $args): int
     $values = array_slice($args, 1);
     if ($command === 'help' || $command === '--help') {
         echo usage();
+        return 0;
+    }
+
+    if ($command === 'backup') {
+        if (count($values) !== 1 || trim($values[0]) === '') {
+            throw new InvalidArgumentException('Uso: backup NOVO_ARQUIVO');
+        }
+        Storage::backup($values[0], $path);
+        echo "Cópia validada criada.\n";
         return 0;
     }
 

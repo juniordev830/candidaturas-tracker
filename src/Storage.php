@@ -48,6 +48,11 @@ final class Storage
         if (strlen($body) > self::MAX_BYTES) {
             throw new RuntimeException('Arquivo excede 1 MB.');
         }
+        return self::decodeCatalog($body, $forUpdate);
+    }
+
+    private static function decodeCatalog(string $body, bool $forUpdate): array
+    {
         try {
             if (str_starts_with($body, "\xEF\xBB\xBF")) {
                 $body = substr($body, 3);
@@ -179,6 +184,67 @@ final class Storage
             }
         }
         return count($registry);
+    }
+
+    /** Copy one validated, immutable snapshot without overwriting any destination. */
+    public static function backup(string $destination, ?string $filename = null): void
+    {
+        $path = $filename ?? self::defaultPath();
+        if (!is_file($path) || !is_readable($path) || is_link($path)) {
+            throw new RuntimeException('Catálogo original indisponível.');
+        }
+        $lockPath = $path . '.lock';
+        if (is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath))) {
+            throw new RuntimeException('Trava do catálogo inválida.');
+        }
+        $lock = @fopen($lockPath, 'c');
+        if ($lock === false) {
+            throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
+        }
+        try {
+            if (!flock($lock, LOCK_SH) || !is_file($path) || is_link($path)) {
+                throw new RuntimeException('Catálogo original indisponível.');
+            }
+            $body = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
+            if ($body === false || strlen($body) > self::MAX_BYTES) {
+                throw new RuntimeException('Catálogo original inválido ou acima de 1 MB.');
+            }
+            // Validate the same exact snapshot while the common writer lock is held.
+            self::decodeCatalog($body, false);
+        } finally {
+            fclose($lock);
+        }
+        $directory = dirname($destination);
+        if (!is_dir($directory) || file_exists($destination) || is_link($destination)) {
+            throw new RuntimeException('Destino precisa ser um novo arquivo em diretório existente.');
+        }
+        $temp = @tempnam($directory, '.gx-backup-');
+        if ($temp === false) {
+            throw new RuntimeException('Não foi possível preparar a cópia.');
+        }
+        try {
+            // tempnam may fall back to the system temp directory; require the same filesystem.
+            if (realpath(dirname($temp)) !== realpath($directory) || !@chmod($temp, 0600)) {
+                throw new RuntimeException('Falha ao preparar cópia.');
+            }
+            $stream = @fopen($temp, 'wb');
+            if ($stream === false) {
+                throw new RuntimeException('Falha ao abrir cópia.');
+            }
+            try {
+                if (@fwrite($stream, $body) !== strlen($body) || !@fflush($stream) || !@fsync($stream)) {
+                    throw new RuntimeException('Falha ao gravar cópia.');
+                }
+            } finally {
+                fclose($stream);
+            }
+            // Hard-link publication is exclusive even if the destination appears concurrently.
+            if (!@link($temp, $destination)) {
+                throw new RuntimeException('Não foi possível publicar a cópia sem sobrescrever.');
+            }
+        } finally {
+            @unlink($temp);
+        }
     }
 
     private static function ensureDirectory(string $directory): void

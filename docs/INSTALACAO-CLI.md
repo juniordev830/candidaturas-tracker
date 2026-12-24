@@ -1,0 +1,48 @@
+# Instalação local — candidato 1.0.1
+
+Escopo: CLI PHP 8.3/8.4 em Linux; não requer Composer nem banco de dados.
+Python 3 só é necessário para montar o candidato. O ZIP não inclui Laravel,
+dados, exemplos de perfis, dependências instaladas ou arquivos de currículo.
+A licença do código ainda não está definida; não redistribua comercialmente
+sem autorização dos titulares.
+
+Na cópia de desenvolvimento:
+
+```sh
+python3 scripts/package_cli.py candidaturas-cli-1.0.1.zip
+```
+
+Extraia em diretório novo e confira `sha256sum -c SHA256SUMS`. O manifesto
+detecta corrupção, não autentica a origem. Rode `php cli/tracker.php help`.
+Use um catálogo separado do código, em diretório privado (permissão 0700
+em Linux). O catálogo guarda informações pessoais em texto claro; não
+compartilhe com terceiros e mantenha cópias em armazenamento privado.
+
+## Backup e recuperação
+
+Com o catálogo existente e um diretório privado de backups já criado:
+
+```sh
+php cli/tracker.php --file "$HOME/.gx-candidaturas/candidaturas.json" backup "$HOME/.gx-candidaturas/copia-1.json"
+php cli/tracker.php --file "$HOME/.gx-candidaturas/copia-1.json" backup "$HOME/.gx-candidaturas/recuperacao.json"
+php cli/tracker.php --file "$HOME/.gx-candidaturas/recuperacao.json" list
+```
+
+O comando valida a estrutura e preserva exatamente os bytes lidos do
+original. Ele recusa origem ausente, malformada, acima do limite ou link
+simbólico; não sobrescreve arquivo existente, inclusive link quebrado.
+A publicação da cópia usa link físico exclusivo na pasta de destino:
+use filesystem local compatível; não há fallback inseguro. As cópias
+contêm registros e metadados completos, não ficam criptografadas. O
+comando não envia dados nem inclui caminhos/valores pessoais na saída
+normal. Não use uma pasta acessível a outros usuários. A leitura usa trava compartilhada no mesmo arquivo auxiliar dos escritores,
+que substituem o catálogo atomicamente. Não apague a trava; edição
+manual concorrente não é suportada.
+
+Para atualizar, exporte uma cópia validada previamente, extraia a nova
+versão em pasta independente, teste com a cópia e só então use o catálogo
+original. Para reverter, pare os processos e execute o código anterior com
+uma cópia compatível preservada. Não substitua arquivos originais ou remova
+travas em uso. O formato de catálogo não mudou. O pacote é preparado
+somente para avaliação local, sem publicação e sem suporte de outros
+sistemas operacionais comprovado. A API Laravel fica fora do ZIP.
