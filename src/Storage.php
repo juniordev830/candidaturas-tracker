@@ -40,14 +40,13 @@ final class Storage
         if (!is_file($path) || !is_readable($path)) {
             throw new RuntimeException('Arquivo não pode ser lido.');
         }
-        clearstatcache(true, $path);
-        $size = filesize($path);
-        if ($size === false || $size > self::MAX_BYTES) {
-            throw new RuntimeException('Arquivo excede 1 MB.');
-        }
-        $body = file_get_contents($path);
+        // Limit the actual read, not just a potentially stale filesize value.
+        $body = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
         if ($body === false) {
             throw new RuntimeException('Erro de leitura.');
+        }
+        if (strlen($body) > self::MAX_BYTES) {
+            throw new RuntimeException('Arquivo excede 1 MB.');
         }
         try {
             if (str_starts_with($body, "\xEF\xBB\xBF")) {
@@ -55,6 +54,7 @@ final class Storage
             }
             // Keep JSON objects distinct from lists, including {} and {"0": ...}.
             $document = json_decode($body, false, 64, JSON_THROW_ON_ERROR);
+            self::rejectDuplicateKeys($body);
         } catch (JsonException $error) {
             throw new InvalidArgumentException('JSON inválido.', 0, $error);
         }
@@ -84,6 +84,43 @@ final class Storage
             $records[] = [...(array) $record, 'historico' => $events];
         }
         return Applications::validateRegistry($records);
+    }
+
+    /**
+     * Scan the already syntax-validated JSON for duplicate object members.
+     * json_decode alone uses the last occurrence, which can silently lose data.
+     * Each object has its own key set; escaped spellings are decoded first.
+     */
+    private static function rejectDuplicateKeys(string $body): void
+    {
+        $scopes = [];
+        $length = strlen($body);
+        for ($i = 0; $i < $length; $i++) {
+            $char = $body[$i];
+            if ($char === '{' || $char === '[') {
+                $scopes[] = [];
+            } elseif ($char === '}' || $char === ']') {
+                array_pop($scopes);
+            } elseif ($char === '"') {
+                $start = $i++;
+                while ($i < $length && $body[$i] !== '"') {
+                    // Skip the escaped byte, including an escaped quote.
+                    $i += $body[$i] === '\\' ? 2 : 1;
+                }
+                $next = $i + 1;
+                while ($next < $length && str_contains(" \t\r\n", $body[$next])) {
+                    $next++;
+                }
+                if ($next < $length && $body[$next] === ':') {
+                    $scope = count($scopes) - 1;
+                    $key = ':' . json_decode(substr($body, $start, $i - $start + 1), false, 64, JSON_THROW_ON_ERROR);
+                    if (isset($scopes[$scope][$key])) {
+                        throw new InvalidArgumentException('JSON inválido: chave repetida.');
+                    }
+                    $scopes[$scope][$key] = true;
+                }
+            }
+        }
     }
 
     /** Run a local read-modify-write while holding the catalog's writer lock. */
