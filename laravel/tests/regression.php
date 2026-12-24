@@ -36,7 +36,7 @@ $app['config']->set('api.token',$token);
 http('GET','/api/applications',401);
 http('GET','/api/applications/summary',401,null,null,['HTTP_AUTHORIZATION'=>'Bearer wrong']);
 try {
-    Storage::save([Applications::create('private-1','Empresa Fictícia','PHP','2026-11-01', 'site', 123456, 'segredo pessoal')]);
+    Storage::save([Applications::create('private-1','Empresa Fictícia','PHP','2026-11-01', 'site', 123456, 'segredo pessoal', 'private-resume-v2')]);
     $auth = ['HTTP_AUTHORIZATION'=>'Bearer '.$token];
     foreach (['prefix Bearer '.$token, 'Basic abc, Bearer '.$token, 'Bearer '.$token.', extra', 'Bearer '.$token.' Bearer '.$token] as $malformed) {
         http('GET','/api/applications',401,null,null,['HTTP_AUTHORIZATION'=>$malformed]);
@@ -50,7 +50,7 @@ try {
     $checks++;
 
     foreach (['/api/applications','/api/applications/private-1','/api/applications/overdue?date=2026-11-28','/api/applications/follow-ups?date=2026-11-28'] as $uri) {
-        http('GET',$uri,200,null,fn ($r) => !str_contains($r->getContent(),'segredo pessoal') && !str_contains($r->getContent(),'salario_centavos') && !str_contains($r->getContent(),'notas'),$auth);
+        http('GET',$uri,200,null,fn ($r) => !str_contains($r->getContent(),'segredo pessoal') && !str_contains($r->getContent(),'salario_centavos') && !str_contains($r->getContent(),'notas') && !str_contains($r->getContent(),'private-resume-v2') && !str_contains($r->getContent(),'versao_curriculo'),$auth);
     }
     foreach (['limit=0','offset=-1','limit[]=1','days[]=14'] as $query) {
         $path = str_starts_with($query,'days') ? '/api/applications/overdue?' : '/api/applications?';

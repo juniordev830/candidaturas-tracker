@@ -16,7 +16,8 @@ function usage(): string
         '  php cli/tracker.php [--file caminho.json] COMANDO [argumentos]',
         '',
         'Comandos:',
-        '  add ID EMPRESA CARGO AAAA-MM-DD [ORIGEM] [SALARIO_CENTAVOS]',
+        '  add ID EMPRESA CARGO AAAA-MM-DD [ORIGEM] [SALARIO_CENTAVOS] [--resume-version VERSAO]',
+        '  resume-version ID [VERSAO|--clear]',
         '  advance ID ETAPA AAAA-MM-DD',
         '  remove ID',
         '  list [ETAPA|all] [BUSCA]',
@@ -68,22 +69,53 @@ function run(array $args): int
     }
 
     $writeNote = $command === 'note' && ($values[1] ?? null) === '--stdin';
-    if (!in_array($command, ['add', 'advance', 'remove'], true) && !$writeNote) {
+    $writeVersion = $command === 'resume-version' && count($values) === 2;
+    if (!in_array($command, ['add', 'advance', 'remove'], true) && !$writeNote && !$writeVersion) {
         $registry = Storage::load($path);
     }
     switch ($command) {
         case 'add':
+            $version = null;
+            // The optional switch is trailing; keep the original positional syntax intact.
+            if (in_array('--resume-version', $values, true)) {
+                if (count($values) < 6 || $values[count($values) - 2] !== '--resume-version' ||
+                    count(array_keys($values, '--resume-version', true)) !== 1) {
+                    throw new InvalidArgumentException('Informe --resume-version VERSAO após os argumentos posicionais.');
+                }
+                $version = Applications::resumeVersion(array_pop($values));
+                array_pop($values);
+            }
             if (count($values) < 4 || count($values) > 6) {
                 throw new InvalidArgumentException('Uso: add ID EMPRESA CARGO DATA [ORIGEM] [SALARIO]');
             }
             $item = Applications::create(
                 $values[0], $values[1], $values[2], $values[3],
                 $values[4] ?? 'outro',
-                isset($values[5]) ? number($values[5], 'salário') : null
+                isset($values[5]) ? number($values[5], 'salário') : null,
+                resumeVersion: $version
             );
             Storage::update(static fn(array $records): array => Applications::add($records, $item), $path);
             echo 'Candidatura adicionada: ' . $item['id'] . "\n";
             return 0;
+
+        case 'resume-version':
+            if (count($values) < 1 || count($values) > 2) {
+                throw new InvalidArgumentException('Uso: resume-version ID [VERSAO|--clear]');
+            }
+            if ($writeVersion) {
+                $version = $values[1] === '--clear' ? null : Applications::resumeVersion($values[1]);
+                Storage::update(static fn(array $records): array =>
+                    Applications::setResumeVersion($records, $values[0], $version), $path);
+                echo "Associação atualizada: {$values[0]}\n";
+                return 0;
+            }
+            foreach ($registry as $record) {
+                if ($record['id'] === $values[0]) {
+                    echo ($record['versao_curriculo'] ?? 'Sem versão de currículo associada.') . "\n";
+                    return 0;
+                }
+            }
+            throw new InvalidArgumentException('Candidatura não encontrada.');
 
         case 'advance':
             if (count($values) !== 3) {

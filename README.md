@@ -4,7 +4,7 @@
 
 Ferramenta local em **PHP 8.3** para acompanhar candidaturas de emprego, controlar etapas de seleção e consultar registros que estão há muito tempo sem atualização.
 
-> **Escopo da versão local 1.0:** cadastro, transições, histórico, notas privadas, busca, indicadores, acompanhamento e CSV pela CLI, com API Laravel opcional somente leitura. Não inclui gestão de versões de currículos, envio de mensagens, sincronização com portais ou serviço público.
+> **Escopo da versão local 1.0:** cadastro, transições, histórico, notas privadas, busca, indicadores, acompanhamento e CSV pela CLI, com API Laravel opcional somente leitura. Inclui associação opcional de rótulo de versão do currículo, mas não armazena documentos, envio de mensagens, sincronização com portais ou serviço público.
 
 A implementação original de transições em `main.php` foi mantida. A expansão adiciona biblioteca reutilizável, persistência local, CLI e testes independentes.
 
@@ -19,7 +19,7 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     CLI("Comandos de terminal<br/>cli/tracker.php")
     API("API opcional de consulta<br/>laravel/routes/api.php")
-    D("Regras de candidatura<br/>src/Applications.php")
+    D("Regras e versão do currículo<br/>src/Applications.php")
     S("Persistência do catálogo JSON<br/>src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
     CLI -->|"valida valores e transições"| D
@@ -42,6 +42,7 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
+- Associação local de um identificador de versão do currículo enviado, sem armazenar o arquivo.
 - Histórico cronológico das transições, consultável por ID no terminal com `history ID`.
 - Filtros por etapa e pesquisa por empresa, cargo ou ID, sem diferenciar letras maiúsculas de minúsculas, inclusive acentos em português (por exemplo, `ÁGUA` é encontrada por `água`). A busca mantém a diferença entre termos com e sem acento (`ação` e `acao`).
 - Lista de candidaturas ativas há determinado número de dias sem atualização; não envia mensagens automaticamente.
@@ -50,6 +51,19 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 - Exportação CSV para planilhas com neutralização de campos que parecem fórmulas, incluindo a lista de retornos prioritários sem gravar os dados.
 - Arquivo JSON local versionado, com gravação usando arquivo temporário e substituição.
 - Testes de regras de negócio, importação, consultas, exportação e comandos de terminal.
+
+## Versão do currículo enviado
+
+Registre um rótulo fictício no momento do envio ou associe/corrija uma candidatura existente:
+
+```bash
+php cli/tracker.php add cv-demo "Empresa Fictícia" "QA" 2026-12-01 --resume-version portfolio-v2
+php cli/tracker.php resume-version cv-demo
+php cli/tracker.php resume-version cv-demo portfolio-v3
+php cli/tracker.php resume-version cv-demo --clear
+```
+
+O rótulo é opcional, reservado à consulta explícita pela CLI: use 1–48 letras ASCII, números, hífen e sublinhado, começando com letra ou número. Não use nomes pessoais, caminhos, links ou o conteúdo do currículo. A correção substitui apenas o rótulo, não representa um novo envio; registre cada envio independente em sua própria candidatura. A ausência do campo mantém o JSON legado válido. Não aparece na listagem, histórico, indicadores, CSV ou API HTTP. A associação usa a mesma gravação protegida por bloqueio do catálogo.
 
 ## Requisitos
 
@@ -178,7 +192,7 @@ Mantido por [João Junior](https://github.com/juniordev830).
 
 ## API HTTP opcional com Laravel 13
 
-O diretório [`laravel/`](laravel/README.md) contém uma API HTTP **somente leitura** que reutiliza `GX\\Applications\\Applications` e `Storage` do domínio PHP existente. Ela não substitui a CLI, não grava nem altera candidaturas e não expõe observações ou pretensão salarial. Requer PHP 8.3+ e Composer 2. Execute em loopback (`127.0.0.1`), configure `GX_APPLICATIONS_FILE` para apontar ao mesmo catálogo JSON usado pela CLI e consulte `laravel/README.md` para rotas e testes. Configure `LOCAL_API_TOKEN` e envie `Authorization: Bearer <token>`; a API é para um único proprietário local. Não a publique na internet nesta versão.
+O diretório [`laravel/`](laravel/README.md) contém uma API HTTP **somente leitura** que reutiliza `GX\\Applications\\Applications` e `Storage` do domínio PHP existente. Ela não substitui a CLI, não grava nem altera candidaturas e não expõe observações, pretensão salarial ou versão do currículo. Requer PHP 8.3+ e Composer 2. Execute em loopback (`127.0.0.1`), configure `GX_APPLICATIONS_FILE` para apontar ao mesmo catálogo JSON usado pela CLI e consulte `laravel/README.md` para rotas e testes. Configure `LOCAL_API_TOKEN` e envie `Authorization: Bearer <token>`; a API é para um único proprietário local. Não a publique na internet nesta versão.
 
 ## Integração Laravel 13
 
