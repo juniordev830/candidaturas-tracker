@@ -22,7 +22,7 @@ Copie `.env.example` para `.env` somente em instalação nova. Não versione ess
 
 A API continua somente leitura e reutiliza `Applications` e `Storage`. A CLI mantém a escrita e o formato do arquivo. Notas e pretensão salarial são omitidas das respostas. O armazenamento pode ser selecionado por `GX_APPLICATIONS_FILE`.
 
-Gere um segredo local com `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'` e configure `LOCAL_API_TOKEN` no `.env` privado. Não há token padrão nem senha compartilhada no código. Todos os endpoints `/api/*` exigem `Authorization: Bearer <token>`; sem configuração de pelo menos 32 caracteres retornam 503 e credencial ausente ou errada retorna 401. `GET /up` permanece público.
+Gere um segredo local com `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'` e configure `LOCAL_API_TOKEN` no `.env` privado. Não há token padrão nem senha compartilhada no código. Todos os endpoints `/api/*` exigem `Authorization: Bearer <token>`; sem configuração de pelo menos 32 caracteres retornam 503 e credencial ausente ou errada retorna 401. Envie apenas um cabeçalho Authorization, com esquema Bearer (sem distinção de maiúsculas/minúsculas) e um único token, sem vírgulas, prefixos ou credenciais múltiplas. `GET /up` permanece público.
 
 | Método | Rota | Uso |
 |---|---|---|

@@ -1,54 +1,55 @@
-# Arquitetura proposta — Candidaturas Tracker
+# Arquitetura — Candidaturas Tracker
 
-## Objetivo
+## Objetivo e escopo
 
-Acompanhamento de vagas, entrevistas e versões de currículo enviadas.
+A versão local acompanha candidaturas de emprego desde o envio até o
+encerramento da seleção. Usa PHP 8.3+, catálogo JSON versionado e Laravel 13
+opcional somente leitura. Livewire, MariaDB e associação de versões de
+currículo foram propostas iniciais, mas não integram esta versão.
 
-## Escolha técnica
+## Responsabilidades implementadas
 
-Acompanhamento de candidaturas com etapas, histórico e documentos associados.
-
-Stack proposta: PHP, Laravel, Livewire e MariaDB.
-
-## Conceitos de domínio a detalhar
-
-- Candidatura
-- Etapa
-- VersãoDeCurrículo
-
-## Responsabilidades
-
-| Camada | Responsabilidade |
+| Componente | Responsabilidade |
 | --- | --- |
-| Entrada e interface | Receber dados, mostrar validações e apresentar o resultado |
-| Casos de uso | Coordenar cada operação do escopo inicial |
-| Domínio | Definir regras, invariantes e transformações sem depender da interface |
-| Adaptadores | Isolar arquivos, persistência e serviços externos quando forem adicionados |
+| [main.php](main.php) | Exemplo original de transições e autoteste |
+| [cli/tracker.php](cli/tracker.php) | Argumentos, comandos e apresentação de resultados |
+| [src/Applications.php](src/Applications.php) | Cadastro, validação, transições, histórico, filtros, atrasos e indicadores |
+| [src/Storage.php](src/Storage.php) | Leitura, validação, bloqueio de escritores e substituição do catálogo JSON |
+| [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
+| [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, projeções sem notas e salários, paginação e totais |
+| [laravel/app/Http/Middleware/RequireApiToken.php](laravel/app/Http/Middleware/RequireApiToken.php) | Autenticação de proprietário local com token |
 
-A estrutura de código será ajustada às convenções de PHP; estas camadas descrevem responsabilidades e não impõem uma quantidade fixa de pastas.
+## Fluxo local
 
-## Entregas por etapas
+A CLI usa Applications para validar as alterações. Storage::update() adquire
+o bloqueio do arquivo auxiliar, lê o documento atual, aplica a operação, valida
+e grava em arquivo temporário antes da substituição do JSON. Leituras usam o
+catálogo sem alterações. A API Laravel lê o mesmo catálogo e não dispõe de
+rotas de escrita. CSV é emitido na saída padrão.
 
-1. Escrever um cenário de uso com entrada e resultado esperado.
-2. Implementar a menor operação útil e tratar entrada inválida.
-3. Concluir os demais itens do escopo inicial.
-4. Adicionar persistência ou integração somente onde o fluxo precisar.
-5. Registrar instalação, execução, validação e limitações.
+Consulte o [diagrama no README](README.md#mapa-de-arquitetura) e o
+[contrato HTTP](laravel/README.md).
 
-## Escopo funcional
+## Privacidade e limitações
 
-- [ ] Cadastrar candidaturas
-- [ ] Registrar etapas e retornos
-- [ ] Associar versão do currículo a cada envio
+Não há serviços externos conectados. O catálogo local contém dados
+potencialmente privados, sem criptografia; guarde-o fora do repositório e
+restrinja o acesso ao computador. A API exige token local, deve escutar apenas
+em loopback e omite notas e pretensão salarial, mas pode retornar nomes de
+empresas e histórico. Não oferece autenticação multiusuário, publicação
+externa, sincronização ou envio de mensagens. A exclusão pela CLI é definitiva
+no arquivo escolhido; preserve cópias de segurança privadas.
 
-## Dados e integrações
+## Validação
 
-Não há serviços externos conectados nem dados reais neste pacote. Exemplos devem ser fictícios. Projetos que consultarem fontes públicas devem registrar a fonte, a data e as condições de uso junto dos dados importados.
+As suítes da raiz exercitam domínio, persistência, CLI, histórico, filtros e
+CSV. A suíte Laravel verifica consultas, autenticação, privacidade e limites
+no kernel HTTP. Os workflows executam PHP 8.3 na raiz e PHP 8.3/8.4 para o
+módulo Laravel. Consulte [guia de validação](docs/GUIA_DE_VALIDACAO.md) para
+reproduzir as verificações; a presença de um teste não prova aprovação.
 
-## Estado de validação
+## Evolução futura
 
-A especificação foi preparada. Compilação e testes da aplicação ainda não se aplicam porque o código não foi implementado.
-
-## API Laravel complementar
-
-Proteção por token da API de consulta às candidaturas. Consulte [a arquitetura e o contrato da API](laravel/README.md). O domínio e a interface original foram preservados. Novas alterações estão em branch própria e dependem de aprovação antes de merge.
+A associação de versões de currículo, interface Livewire e armazenamento em
+banco de dados precisam de definição de escopo e justificativa técnica antes
+de implementação. A versão local não requer essas tecnologias.

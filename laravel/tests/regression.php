@@ -38,6 +38,17 @@ http('GET','/api/applications/summary',401,null,null,['HTTP_AUTHORIZATION'=>'Bea
 try {
     Storage::save([Applications::create('private-1','Empresa Fictícia','PHP','2026-11-01', 'site', 123456, 'segredo pessoal')]);
     $auth = ['HTTP_AUTHORIZATION'=>'Bearer '.$token];
+    foreach (['prefix Bearer '.$token, 'Basic abc, Bearer '.$token, 'Bearer '.$token.', extra', 'Bearer '.$token.' Bearer '.$token] as $malformed) {
+        http('GET','/api/applications',401,null,null,['HTTP_AUTHORIZATION'=>$malformed]);
+    }
+    http('GET','/api/applications',200,null,null,['HTTP_AUTHORIZATION'=>'bEaReR '.$token]);
+    $duplicate = Request::create('/api/applications','GET',[],[],[],['HTTP_ACCEPT'=>'application/json']);
+    $duplicate->headers->set('Authorization', ['Bearer '.$token, 'Bearer '.$token]);
+    $response = $kernel->handle($duplicate);
+    $kernel->terminate($duplicate, $response);
+    if ($response->getStatusCode() !== 401) throw new RuntimeException('Cabeçalho Authorization múltiplo aceito.');
+    $checks++;
+
     foreach (['/api/applications','/api/applications/private-1','/api/applications/overdue?date=2026-11-28','/api/applications/follow-ups?date=2026-11-28'] as $uri) {
         http('GET',$uri,200,null,fn ($r) => !str_contains($r->getContent(),'segredo pessoal') && !str_contains($r->getContent(),'salario_centavos') && !str_contains($r->getContent(),'notas'),$auth);
     }
