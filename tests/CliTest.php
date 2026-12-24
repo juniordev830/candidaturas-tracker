@@ -341,7 +341,35 @@ try {
         'updates refuse to discard unknown catalog metadata');
     expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
 
-    echo "CLI: 34 scenarios passed.\n";
+    // Resume metadata is an opaque local label: never included in reports.
+    file_put_contents($database, '{"version":1,"applications":[]}');
+    [$exit] = cli(['add', 'cv-legacy', 'Empresa Fictícia', 'QA', '2026-10-01']);
+    expectCli($exit === 0, 'legacy add remains valid');
+    [$exit, $stdout] = cli(['resume-version', 'cv-legacy']);
+    expectCli($exit === 0 && $stdout === "Sem versão de currículo associada.\n", 'legacy label missing');
+    [$exit] = cli(['add', 'cv-new', 'Empresa Fictícia', 'Dev', '2026-10-02', '--resume-version', 'portfolio-v2']);
+    expectCli($exit === 0, 'associate version during submission');
+    [$exit, $stdout] = cli(['resume-version', 'cv-new']);
+    expectCli($exit === 0 && $stdout === "portfolio-v2\n", 'read label');
+    [$exit] = cli(['resume-version', 'cv-legacy', 'portfolio-v1']);
+    expectCli($exit === 0, 'associate legacy record');
+    [$exit] = cli(['advance', 'cv-legacy', 'triagem', '2026-10-03']);
+    expectCli($exit === 0 && cli(['resume-version', 'cv-legacy'])[1] === "portfolio-v1\n", 'transition preserves metadata');
+    $before = hash_file('sha256', $database);
+    foreach ([['resume-version', 'cv-new', '../privado.pdf'], ['resume-version', 'cv-new', 'https://example.com'], ['resume-version', 'cv-new', str_repeat('a', 49)], ['resume-version', 'cv-new', ''], ['resume-version', 'ausente', 'v3'], ['add', 'cv-bad', 'Empresa', 'Cargo', '2026-10-01', '--resume-version', 'private@example.com'], ['add', 'cv-bad', 'Empresa', 'Cargo', '2026-10-01', '--resume-version'], ['add', 'cv-bad', 'Empresa', 'Cargo', '2026-10-01', '--resume-version', '--resume-version', 'v1']] as $bad) {
+        expectCli(cli($bad)[0] === 2 && hash_file('sha256', $database) === $before, 'invalid metadata preserves SHA-256');
+    }
+    foreach ([['list'], ['history','cv-new'], ['csv'], ['summary'], ['followup-csv','2026-10-30']] as $report) {
+        [$exit, $stdout] = cli($report);
+        expectCli($exit === 0 && !str_contains($stdout, 'portfolio-v'), 'default output excludes metadata');
+    }
+    expectCli(hash_file('sha256', $database) === $before, 'reads preserve SHA-256');
+    [$exit] = cli(['resume-version', 'cv-new', '--clear']);
+    expectCli($exit === 0 && cli(['resume-version', 'cv-new'])[1] === "Sem versão de currículo associada.\n", 'clear optional association');
+    $stored = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
+    expectCli(!array_key_exists('versao_curriculo', $stored['applications'][1]), 'cleared field omitted from JSON');
+
+    echo "CLI: 34 existing scenarios and 22 resume-version checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

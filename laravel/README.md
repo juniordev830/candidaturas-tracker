@@ -50,3 +50,5 @@ O bootstrap mínimo usa um executor HTTP independente; `composer test` é o coma
 O Composer resolve as dependências com `config.platform.php=8.3.0` para manter o lock instalável em PHP 8.3 e 8.4. Não use `--ignore-platform-reqs` para contornar incompatibilidades.
 
 Para compartilhar apenas contagens de candidaturas que precisam de acompanhamento, use `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1` com o token já exigido. A resposta contém `date`, `total` e `por_etapa` (objeto vazio quando não há pendências), sem empresas, cargos, IDs, histórico, notas ou valores. `resumo=0` ou ausência preserva o relatório existente; outros valores retornam 422. A consulta não modifica os registros.
+
+O campo opcional `versao_curriculo` é exclusivamente local: não integra nenhuma projeção HTTP, filtro ou resumo e não é alterado pela API. Use a CLI para associar, consultar ou limpar o rótulo.

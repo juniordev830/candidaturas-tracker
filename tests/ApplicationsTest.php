@@ -211,7 +211,7 @@ ok(Applications::validate($ordered)['etapa'] === 'triagem',
 $ordered['historico'][0]['unknown'] = true;
 fails(static fn() => Applications::validate($ordered), 'extra history keys still rejected');
 
-echo "Application tracker: {$count} checks passed.\n";
+
 
 
 // A registry must be a JSON-style list, never an arbitrary associative map.
@@ -224,3 +224,19 @@ $new = example('new', '2026-10-01');
 $same = example('alpha', '2026-09-01');
 $overdueSorted = Applications::overdue([$new, $old, $same], '2026-11-01', 14);
 ok(array_column($overdueSorted, 'id') === ['alpha', 'old', 'new'], 'overdue stable urgency order');
+
+
+// Optional label is strict, backward-compatible, and independent of stage history.
+$labelled = Applications::create('cv-domain', 'Empresa Teste', 'QA', '2026-10-01', resumeVersion: 'cv-v3');
+ok(Applications::validate($labelled) === $labelled, 'optional label round trips');
+ok(!array_key_exists('versao_curriculo', Applications::validate($initial)), 'legacy shape preserved');
+ok(Applications::resumeVersion('a'.str_repeat('b', 47)) === 'a'.str_repeat('b', 47), 'maximum length');
+foreach ([null, 123, [], '', ' v1', 'v1 ', 'á', 'a/b', 'https://a', 'v1.pdf', "v1\n", str_repeat('a',49)] as $invalid) {
+    fails(static fn() => Applications::validate([...$labelled, 'versao_curriculo' => $invalid]), 'invalid stored metadata rejected');
+}
+$changed = Applications::setResumeVersion([$labelled], 'cv-domain', 'cv-v4');
+ok($changed[0]['versao_curriculo'] === 'cv-v4' && $changed[0]['historico'] === [], 'replace label only');
+ok(!array_key_exists('versao_curriculo', Applications::setResumeVersion($changed, 'cv-domain', null)[0]), 'clear field instead of null');
+fails(static fn() => Applications::setResumeVersion([$labelled], 'unknown', 'cv-v5'), 'reject nonexistent application');
+ok(!str_contains(CsvExporter::export([$labelled]), 'cv-v3'), 'CSV never exposes label');
+echo "Application tracker: {$count} checks passed.\n";

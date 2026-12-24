@@ -44,6 +44,15 @@ final class Applications
         return $clean;
     }
 
+    /** An opaque label, never a file path, URL or document content. */
+    public static function resumeVersion(mixed $value): string
+    {
+        if (!is_string($value) || preg_match('/\A[A-Za-z0-9][A-Za-z0-9_-]{0,47}\z/', $value) !== 1) {
+            throw new InvalidArgumentException('Versão do currículo inválida: use 1–48 letras ASCII, números, hífen ou sublinhado, começando com letra ou número.');
+        }
+        return $value;
+    }
+
     public static function create(
         string $id,
         string $company,
@@ -51,7 +60,8 @@ final class Applications
         string $submittedOn,
         string $source = 'outro',
         ?int $salaryCents = null,
-        string $notes = ''
+        string $notes = '',
+        ?string $resumeVersion = null
     ): array {
         if (!preg_match('/^[a-zA-Z0-9_-]{1,50}$/D', $id)) {
             throw new InvalidArgumentException('ID inválido.');
@@ -65,7 +75,7 @@ final class Applications
             preg_match('/[\x00-\x08\x0B-\x1F]/', $notes)) {
             throw new InvalidArgumentException('Observações inválidas.');
         }
-        return [
+        $record = [
             'id' => $id,
             'empresa' => self::text($company, 'empresa', 120),
             'cargo' => self::text($role, 'cargo', 120),
@@ -76,6 +86,10 @@ final class Applications
             'notas' => $notes,
             'historico' => [],
         ];
+        if ($resumeVersion !== null) {
+            $record['versao_curriculo'] = self::resumeVersion($resumeVersion);
+        }
+        return $record;
     }
 
     public static function validate(array $record): array
@@ -84,6 +98,9 @@ final class Applications
             'id', 'empresa', 'cargo', 'origem', 'etapa',
             'data_envio', 'salario_centavos', 'notas', 'historico',
         ];
+        if (array_key_exists('versao_curriculo', $record)) {
+            $required[] = 'versao_curriculo';
+        }
         sort($required);
         $actual = array_keys($record);
         sort($actual);
@@ -97,7 +114,8 @@ final class Applications
             $record['data_envio'],
             $record['origem'],
             $record['salario_centavos'],
-            $record['notas']
+            $record['notas'],
+            array_key_exists('versao_curriculo', $record) ? self::resumeVersion($record['versao_curriculo']) : null
         );
         if (!is_string($record['etapa']) || !array_key_exists($record['etapa'], self::TRANSITIONS)) {
             throw new InvalidArgumentException('Etapa inválida.');
@@ -210,6 +228,27 @@ final class Applications
             throw new InvalidArgumentException('Candidatura não encontrada.');
         }
         return $registry;
+    }
+
+    /** Associate a label with a submission, or clear only that optional field. */
+    public static function setResumeVersion(array $items, string $id, ?string $version): array
+    {
+        $registry = self::validateRegistry($items);
+        if ($version !== null) {
+            self::resumeVersion($version);
+        }
+        foreach ($registry as $index => $record) {
+            if ($record['id'] !== $id) {
+                continue;
+            }
+            if ($version === null) {
+                unset($registry[$index]['versao_curriculo']);
+            } else {
+                $registry[$index]['versao_curriculo'] = $version;
+            }
+            return $registry;
+        }
+        throw new InvalidArgumentException('Candidatura não encontrada.');
     }
 
     public static function remove(array $items, string $id): array

@@ -4,8 +4,9 @@
 
 A versão local acompanha candidaturas de emprego desde o envio até o
 encerramento da seleção. Usa PHP 8.3+, catálogo JSON versionado e Laravel 13
-opcional somente leitura. Livewire, MariaDB e associação de versões de
-currículo foram propostas iniciais, mas não integram esta versão.
+opcional somente leitura. A associação de versão do currículo usa um rótulo
+opcional local, sem armazenar arquivos. Livewire e MariaDB foram propostas
+iniciais, mas não integram esta versão.
 
 ## Responsabilidades implementadas
 
@@ -13,7 +14,7 @@ currículo foram propostas iniciais, mas não integram esta versão.
 | --- | --- |
 | [main.php](main.php) | Exemplo original de transições e autoteste |
 | [cli/tracker.php](cli/tracker.php) | Argumentos, comandos e apresentação de resultados |
-| [src/Applications.php](src/Applications.php) | Cadastro, validação, transições, histórico, filtros, atrasos e indicadores |
+| [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores |
 | [src/Storage.php](src/Storage.php) | Leitura, validação, bloqueio de escritores e substituição do catálogo JSON |
 | [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
 | [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, projeções sem notas e salários, paginação e totais |
@@ -35,7 +36,7 @@ Consulte o [diagrama no README](README.md#mapa-de-arquitetura) e o
 Não há serviços externos conectados. O catálogo local contém dados
 potencialmente privados, sem criptografia; guarde-o fora do repositório e
 restrinja o acesso ao computador. A API exige token local, deve escutar apenas
-em loopback e omite notas e pretensão salarial, mas pode retornar nomes de
+em loopback e omite notas, pretensão salarial e versões de currículo, mas pode retornar nomes de
 empresas e histórico. Não oferece autenticação multiusuário, publicação
 externa, sincronização ou envio de mensagens. A exclusão pela CLI é definitiva
 no arquivo escolhido; preserve cópias de segurança privadas.
@@ -50,6 +51,6 @@ reproduzir as verificações; a presença de um teste não prova aprovação.
 
 ## Evolução futura
 
-A associação de versões de currículo, interface Livewire e armazenamento em
+Interface Livewire e armazenamento em
 banco de dados precisam de definição de escopo e justificativa técnica antes
 de implementação. A versão local não requer essas tecnologias.
