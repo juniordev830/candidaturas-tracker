@@ -2,7 +2,7 @@
 
 ## Estado atual
 
-CLI PHP de acompanhamento local de candidaturas com histórico, indicadores e exportação CSV.
+CLI PHP de acompanhamento local de candidaturas com histórico, indicadores e exportação CSV. A API Laravel opcional é somente leitura e usa o mesmo catálogo; veja [contrato e testes](../laravel/README.md).
 
 ## Referências de código
 
@@ -11,6 +11,8 @@ CLI PHP de acompanhamento local de candidaturas com histórico, indicadores e ex
 ## Validar mudanças
 
 `php -l main.php`; `php main.php --self-test`; `php tests/ApplicationsTest.php`; `php tests/CliTest.php`.
+
+Para o módulo HTTP, execute em `laravel/`: `composer install --no-interaction --prefer-dist`, `composer validate --no-check-publish`, `composer audit`, `php artisan route:list --json` e `composer test`. Use um catálogo fictício e token local também ao testar o servidor em loopback.
 
 Usar somente dados fictícios e registrar comandos executados com resultados no PR. A mera presença de um teste no repositório não comprova que ele passou.
 

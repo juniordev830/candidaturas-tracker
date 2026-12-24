@@ -4,6 +4,8 @@
 
 Ferramenta local em **PHP 8.3** para acompanhar candidaturas de emprego, controlar etapas de seleção e consultar registros que estão há muito tempo sem atualização.
 
+> **Escopo da versão local 1.0:** cadastro, transições, histórico, notas privadas, busca, indicadores, acompanhamento e CSV pela CLI, com API Laravel opcional somente leitura. Não inclui gestão de versões de currículos, envio de mensagens, sincronização com portais ou serviço público.
+
 A implementação original de transições em `main.php` foi mantida. A expansão adiciona biblioteca reutilizável, persistência local, CLI e testes independentes.
 
 ## Mapa de arquitetura
@@ -97,7 +99,11 @@ oito dias desde o envio. Para experimentar os outros comandos, adicione-os
 dentro do bloco, antes do parêntese final: `tracker overdue 2026-11-30 14`,
 `tracker summary`, `tracker csv triagem` ou `tracker remove teste-002`.
 O catálogo de demonstração e o arquivo auxiliar de bloqueio são descartados
-ao sair do bloco.
+ao sair do bloco. Em um catálogo real, `remove ID` exclui o registro
+e seu histórico, sem simulação. Para experimentar uma exclusão sem perder
+dados, copie o arquivo JSON para um diretório privado e aponte
+`--file` para a cópia. Faça cópias de segurança periódicas quando não
+houver outra gravação em curso e preserve as permissões de acesso.
 
 O comando `summary [ETAPA|all] [BUSCA]` retorna os indicadores em JSON para os mesmos filtros de `list`. Sem argumentos, mostra o catálogo completo; sem resultados, retorna os indicadores zerados. Use `all` para buscar em todas as etapas. O comando não altera o catálogo.
 
@@ -176,4 +182,4 @@ O diretório [`laravel/`](laravel/README.md) contém uma API HTTP **somente leit
 
 ## Integração Laravel 13
 
-Proteção por token da API de consulta às candidaturas. [Instalação, endpoints, autenticação e testes](laravel/README.md). A disponibilidade na branch principal depende da aprovação do PR desta integração.
+Proteção por token da API de consulta às candidaturas. [Instalação, endpoints, autenticação e testes](laravel/README.md). O módulo usa o mesmo catálogo e mantém os controles de leitura descritos acima.
