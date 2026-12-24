@@ -156,7 +156,7 @@ O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e 
 
 ## Preparação para distribuição comercial
 
-O CLI é executável localmente sem Composer, mas não é um release comercial. Antes de distribuí-lo, faltam a definição de licença do projeto (nenhum arquivo de licença declarado), pacote versionado com integridade verificável, testes em outras plataformas e procedimentos de backup e recuperação validados. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
+O CLI é executável localmente sem Composer. O candidato 1.0.1 possui [pacote ZIP reproduzível, instalação, backup e recuperação](docs/INSTALACAO-CLI.md) e [histórico de versões](CHANGELOG.md). Ainda não é release comercial: falta a definição de licença do projeto (nenhum arquivo de licença declarado), validação de outras plataformas e revisão da proteção operacional dos dados pessoais em texto claro. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
 
 ## API reutilizável
 
