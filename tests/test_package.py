@@ -2,6 +2,7 @@
 import fcntl
 import hashlib
 import os
+import runpy
 from pathlib import Path
 import subprocess
 import sys
@@ -16,6 +17,118 @@ EXPECTED = {"VERSION.txt", "SHA256SUMS", "CHANGELOG.md", "docs/INSTALACAO-CLI.md
             "src/Storage.php", "src/CsvExporter.php", "README.md", "main.php"}
 
 class PackageTests(unittest.TestCase):
+    def test_catalog_alias_cannot_diverge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            catalog = folder / "catalog.json"
+            alias = folder / "alias.json"
+            backup = folder / "backup.json"
+            def cli(path, *args):
+                return subprocess.run([PHP, str(ROOT / "cli/tracker.php"), "--file",
+                                       str(path), *args], capture_output=True, text=True)
+            added = cli(catalog, "add", "sample", "Empresa Fictícia", "Cargo Teste", "2026-12-01")
+            self.assertEqual(added.returncode, 0, added.stderr)
+            before = catalog.read_bytes()
+            os.link(catalog, alias)
+            self.assertEqual(cli(alias, "list").returncode, 0)
+            self.assertEqual(cli(alias, "backup", str(backup)).returncode, 0)
+            self.assertEqual(backup.read_bytes(), before)
+            self.assertFalse(backup.samefile(alias))
+            for path in (catalog, alias):
+                result = cli(path, "remove", "sample")
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn(str(folder), result.stderr)
+                self.assertTrue(catalog.samefile(alias))
+                self.assertEqual(catalog.read_bytes(), before)
+                self.assertEqual(alias.read_bytes(), before)
+            self.assertEqual(cli(backup, "remove", "sample").returncode, 0)
+            self.assertEqual(catalog.read_bytes(), before)
+
+    def test_catalog_alias_created_during_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            catalog = folder / "catalog.json"
+            alias = folder / "alias.json"
+            before = b'{"version":1,"applications":[]}'
+            catalog.write_bytes(before)
+            result = subprocess.run([PHP, "-r", r"""
+require $argv[1];
+try {
+    GX\Applications\Storage::update(function ($records) use ($argv) {
+        if (!link($argv[2], $argv[3])) throw new LogicException('fixture');
+        return $records;
+    }, $argv[2]);
+    exit(0);
+} catch (RuntimeException $error) {
+    fwrite(STDERR, $error->getMessage());
+    exit(2);
+}
+""", str(ROOT / "src/Storage.php"), str(catalog), str(alias)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+            self.assertIn("links físicos", result.stderr)
+            self.assertEqual(catalog.read_bytes(), before)
+            self.assertEqual(alias.read_bytes(), before)
+            self.assertTrue(catalog.samefile(alias))
+            self.assertFalse(list(folder.glob(".gx-app-*")))
+
+    def test_lock_namespace_and_nonempty_sidecar(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            catalog = folder / "catalog.json"
+            lock = folder / "catalog.json.lock"
+            reserved = folder / "other.json.lock"
+            before = b'{"version":1,"applications":[]}'
+            catalog.write_bytes(before)
+            unrelated = b"SYNTHETIC UNRELATED FILE"
+            lock.write_bytes(unrelated)
+            lock.chmod(0o640)
+            def cli(path, *args):
+                return subprocess.run([PHP, str(ROOT / "cli/tracker.php"), "--file",
+                                       str(path), *args], capture_output=True, text=True)
+            add = ("add", "sample", "Empresa Fictícia", "Cargo Teste", "2026-12-01")
+            rejected = folder / "copy.json"
+            for path, args in [(catalog, add), (catalog, ("backup", str(rejected)))]:
+                result = cli(path, *args)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(result.stdout, "")
+                self.assertNotIn(str(folder), result.stderr)
+                self.assertEqual(catalog.read_bytes(), before)
+                self.assertEqual(lock.read_bytes(), unrelated)
+                self.assertEqual(lock.stat().st_mode & 0o777, 0o640)
+                self.assertFalse(reserved.exists())
+                self.assertFalse(rejected.exists())
+            lock.unlink()
+            for path, args in [(reserved, add), (catalog, ("backup", str(reserved)))]:
+                result = cli(path, *args)
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertEqual(result.stdout, "")
+                self.assertIn("Nome reservado", result.stderr)
+                self.assertEqual(catalog.read_bytes(), before)
+                self.assertFalse(reserved.exists())
+
+    def test_packager_rejects_linked_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            fake = folder / "checkout"
+            fake.mkdir()
+            original = folder / "synthetic-private.txt"
+            original.write_bytes(b"SYNTHETIC_PRIVATE_FIXTURE")
+            for name in runpy.run_path(str(ROOT / "scripts/package_cli.py"))["FILES"]:
+                target = fake / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes((ROOT / name).read_bytes())
+            target = fake / "docs/INSTALACAO-CLI.md"
+            target.unlink()
+            os.link(original, target)
+            output = folder / "blocked.zip"
+            packager = runpy.run_path(str(ROOT / "scripts/package_cli.py"))["package"]
+            with self.assertRaises(ValueError):
+                packager(fake, output)
+            self.assertFalse(output.exists())
+            self.assertEqual(original.read_bytes(), b"SYNTHETIC_PRIVATE_FIXTURE")
+
     def test_release_and_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -94,6 +207,32 @@ class PackageTests(unittest.TestCase):
             cli(backup, "backup", str(dangling), ok=False)
             self.assertTrue(dangling.is_symlink())
             self.assertFalse(rejected.exists())
+            alias = data / "alias.json"
+            current = catalog.read_bytes()
+            os.link(catalog, alias)
+            result = cli(alias, "remove", "fixture", ok=False)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("links físicos", result.stderr)
+            self.assertEqual(catalog.read_bytes(), current)
+            self.assertEqual(alias.read_bytes(), current)
+            self.assertTrue(alias.samefile(catalog))
+            cli(alias, "list")
+            independent = data / "independent.json"
+            cli(alias, "backup", str(independent))
+            self.assertEqual(independent.read_bytes(), current)
+            self.assertFalse(independent.samefile(catalog))
+            reserved = data / "reserved.json.lock"
+            cli(catalog, "backup", str(reserved), ok=False)
+            self.assertFalse(reserved.exists())
+            # On extraction, an unrelated sidecar must remain untouched.
+            unrelated = b"SYNTHETIC UNRELATED"
+            sidecar = data / "independent.json.lock"
+            sidecar.write_bytes(unrelated)
+            sidecar.chmod(0o640)
+            self.assertEqual(cli(independent, "remove", "fixture", ok=False).returncode, 2)
+            self.assertEqual(independent.read_bytes(), current)
+            self.assertEqual(sidecar.read_bytes(), unrelated)
+            self.assertEqual(sidecar.stat().st_mode & 0o777, 0o640)
             self.assertEqual(set(p.relative_to(app).as_posix() for p in app.rglob("*") if p.is_file()), EXPECTED)
 
 if __name__ == "__main__":

@@ -26,7 +26,7 @@ A CLI usa Applications para validar as alterações. Storage::update() adquire
 o bloqueio do arquivo auxiliar, lê o documento atual, aplica a operação, valida
 e grava em arquivo temporário antes da substituição do JSON. Leituras usam o
 catálogo sem alterações. A API Laravel lê o mesmo catálogo e não dispõe de
-rotas de escrita. CSV é emitido na saída padrão. Catálogos por links simbólicos são recusados; backup e atualização usam a mesma rotina de abertura de trava regular, sem múltiplos links físicos e com modo 0600 em Linux. O diretório pai precisa ser privado e confiável.
+rotas de escrita. CSV é emitido na saída padrão. Catálogos não regulares ou por links simbólicos são recusados; gravações também recusam catálogos com múltiplos links físicos, inclusive antes da substituição final. Consultas e backups independentes preservam o acesso aos bytes originais. Backup e atualização usam a mesma rotina de abertura de trava regular vazia, sem múltiplos links físicos e com modo 0600 em Linux. O sufixo `.lock` é reservado para travas. O diretório pai precisa ser privado e confiável.
 
 Consulte o [diagrama no README](README.md#mapa-de-arquitetura) e o
 [contrato HTTP](laravel/README.md).

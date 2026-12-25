@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import os
+import stat
 from pathlib import Path
 import tempfile
 import zipfile
@@ -19,7 +20,13 @@ def package(root: Path, destination: Path) -> None:
         path = root / name
         if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents) if root in p.parents):
             raise ValueError("Arquivo de distribuição inválido: " + name)
-        entries[name] = path.read_bytes()
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        flags |= getattr(os, "O_BINARY", 0)
+        with os.fdopen(os.open(path, flags), "rb") as source:
+            info = os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                raise ValueError("Arquivo de distribuição não regular ou com links físicos: " + name)
+            entries[name] = source.read()
     entries["README.md"] = entries["docs/INSTALACAO-CLI.md"]
     entries["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(entries.items())

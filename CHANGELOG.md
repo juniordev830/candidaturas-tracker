@@ -1,5 +1,10 @@
 # Histórico
 
+## Não publicado
+- Gravações recusam aliases físicos de catálogos; consultas e backups independentes permanecem disponíveis.
+- Travas vazias e de link físico único, com sufixo reservado para o protocolo de bloqueio.
+- Empacotador CLI recusa links físicos de arquivos fonte após validação do descritor.
+
 ## 1.0.2 (candidato local)
 - CLI e leitor de catálogo recusam links simbólicos, inclusive quebrados.
 - Escrita e cópia compartilham validação da trava regular, sem aliases físicos.
