@@ -46,3 +46,7 @@ uma cópia compatível preservada. Não substitua arquivos originais ou remova
 travas em uso. O formato de catálogo não mudou. O pacote é preparado
 somente para avaliação local, sem publicação e sem suporte de outros
 sistemas operacionais comprovado. A API Laravel fica fora do ZIP.
+
+### Compatibilidade com transição legada
+
+`php main.php entrada.json NOVA_ETAPA AAAA-MM-DD saida.json` preserva a entrada regular sem links simbólicos e aceita até 1 MB por arquivo. A saída nova é preparada com modo 0600 em Linux, sincronizada e publicada exclusivamente por link físico, sem sobrescrever nem aceitar o sufixo reservado `.lock`. Use um sistema de arquivos que suporte links físicos e diretório privado confiável.
