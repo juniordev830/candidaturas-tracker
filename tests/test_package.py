@@ -129,6 +129,58 @@ try {
             self.assertFalse(output.exists())
             self.assertEqual(original.read_bytes(), b"SYNTHETIC_PRIVATE_FIXTURE")
 
+    def check_legacy_private_export(self, entrypoint, folder):
+        source = folder / "synthetic.json"
+        source.write_text('{"id":"sample","etapa":"enviada","curriculo":"cv-fixture.pdf"}')
+        before = source.read_bytes()
+        def transition(input_path, output_path):
+            return subprocess.run([PHP, str(entrypoint), str(input_path), "triagem",
+                                   "2026-12-02", str(output_path)],
+                                  capture_output=True, text=True, umask=0o022)
+        destination = folder / "result.json"
+        result = transition(source, destination)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(destination.stat().st_mode & 0o777, 0o600)
+        expected = destination.read_bytes()
+        self.assertIn(b'"etapa": "triagem"', expected)
+        self.assertIn(b'cv-fixture.pdf', expected)
+        self.assertEqual(source.read_bytes(), before)
+        for invalid in (destination, source, folder / "catalog.json.lock"):
+            blocked = transition(source, invalid)
+            self.assertEqual(blocked.returncode, 2)
+            self.assertEqual(blocked.stdout, "")
+            self.assertNotIn(str(folder), blocked.stderr)
+        self.assertEqual(destination.read_bytes(), expected)
+        self.assertEqual(source.read_bytes(), before)
+        self.assertFalse((folder / "catalog.json.lock").exists())
+        linked = folder / "link.json"
+        linked.symlink_to(source)
+        denied = folder / "denied.json"
+        blocked = transition(linked, denied)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertFalse(denied.exists())
+        oversized = folder / "large.json"
+        oversized.write_bytes(before + b" " * 1_000_001)
+        blocked = transition(oversized, denied)
+        self.assertEqual(blocked.returncode, 2)
+        self.assertFalse(denied.exists())
+        self.assertFalse(list(folder.glob(".gx-legacy-*")))
+        race = folder / "race.json"
+        processes = [subprocess.Popen([PHP, str(entrypoint), str(source), "triagem",
+                                      "2026-12-02", str(race)], stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, umask=0o022) for _ in range(8)]
+        for process in processes:
+            process.communicate(timeout=10)
+        self.assertEqual(sorted(process.returncode for process in processes), [0] + [2] * 7)
+        self.assertEqual(race.read_bytes(), expected)
+        self.assertEqual(race.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(source.read_bytes(), before)
+        self.assertFalse(list(folder.glob(".gx-legacy-*")))
+
+    def test_legacy_private_export(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.check_legacy_private_export(ROOT / "main.php", Path(tmp))
+
     def test_release_and_recovery(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
@@ -154,6 +206,9 @@ try {
                 self.assertEqual(hashlib.sha256((app / name).read_bytes()).hexdigest(), digest)
             data = folder / "data"
             data.mkdir(mode=0o700)
+            legacy = folder / "legacy"
+            legacy.mkdir(mode=0o700)
+            self.check_legacy_private_export(app / "main.php", legacy)
             catalog, backup, restored = [data / name for name in ("catalog.json", "backup.json", "restored.json")]
             def cli(path, *args, ok=True):
                 result = subprocess.run([PHP, str(app / "cli/tracker.php"), "--file", str(path), *args],

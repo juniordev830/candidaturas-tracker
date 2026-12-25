@@ -6,13 +6,13 @@ Ferramenta local em **PHP 8.3** para acompanhar candidaturas de emprego, control
 
 > **Escopo da versão local 1.0:** cadastro, transições, histórico, notas privadas, busca, indicadores, acompanhamento e CSV pela CLI, com API Laravel opcional somente leitura. Inclui associação opcional de rótulo de versão do currículo, mas não armazena documentos, envio de mensagens, sincronização com portais ou serviço público.
 
-A implementação original de transições em `main.php` foi mantida. A expansão adiciona biblioteca reutilizável, persistência local, CLI e testes independentes.
+A implementação original de transições em `main.php` foi mantida. Sua entrada e saída aceitam até 1 MB; a saída privada é publicada completa sem sobrescrever arquivos existentes. A expansão adiciona biblioteca reutilizável, persistência local, CLI e testes independentes.
 
 ## Mapa de arquitetura
 
 <!-- mapa-arquitetura: referencia-2026-12-17 -->
 
-A CLI altera o catálogo local. A API Laravel é opcional e usa o mesmo modelo para consultas, sem oferecer rotas de escrita.
+A CLI altera o catálogo local. A API Laravel é opcional e usa o mesmo modelo para consultas, sem oferecer rotas de escrita. O comando legado opera sobre um único JSON, sem modificar o catálogo.
 
 ```mermaid
 flowchart TD
@@ -22,6 +22,9 @@ flowchart TD
     D("Regras e versão do currículo<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
+    L("Transição legada e saída exclusiva privada<br/>main.php")
+    O("Novo JSON independente")
+    L -->|"publica sem sobrescrever"| O
     CLI -->|"valida valores e transições"| D
     CLI -->|"consulta e atualiza o catálogo"| S
     CLI -->|"exporta registros selecionados"| C
@@ -30,11 +33,11 @@ flowchart TD
     S -->|"valida registros"| D
   end
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
-  class CLI,API,D,S,C card;
+  class CLI,API,D,S,C,L,O card;
   style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
-Código: [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
+Código: [`main.php`](main.php) · [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
 
 A [API Laravel](laravel/README.md) também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto.
 
@@ -147,6 +150,8 @@ php cli/tracker.php --file /tmp/candidaturas-teste.json summary
 ```
 
 ## Privacidade e limites
+
+O comando legado `php main.php entrada.json NOVA_ETAPA DATA saida.json` preserva a entrada regular (não aceita link simbólico) e publica uma nova saída somente após gravação e sincronização do temporário privado. A publicação exclusiva requer suporte a links físicos no sistema de arquivos e rejeita nomes reservados `.lock`. O destino tem modo 0600 em Linux. Utilize um diretório privado e confiável; não há proteção contra troca maliciosa de caminhos pais.
 
 Por padrão, o catálogo reside em `~/.gx-candidaturas/candidaturas.json` (ou no caminho definido por `GX_APPLICATIONS_FILE`). É um protótipo local sem criptografia, autenticação ou acesso multiusuário; não armazene senhas nem dados reais de recrutadores no GitHub.
 

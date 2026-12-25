@@ -18,7 +18,7 @@ Usar somente dados fictícios e registrar comandos executados com resultados no 
 
 ## Cenários de regressão
 
-Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs e chaves JSON (inclusive escapes equivalentes), limites de leitura 999.999/1.000.000/1.000.001 bytes, ausência de mutação ao recusar JSON ambíguo, busca por acentos e neutralização de fórmulas no CSV. O teste Python constrói duas cópias idênticas do ZIP e valida os hashes, o fluxo de backup/recuperação e as regressões de alias físico, trava não vazia e sufixo reservado na CLI extraída; também recusa fontes com hard links no empacotador.
+Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs e chaves JSON (inclusive escapes equivalentes), limites de leitura 999.999/1.000.000/1.000.001 bytes, ausência de mutação ao recusar JSON ambíguo, busca por acentos e neutralização de fórmulas no CSV. O teste Python constrói duas cópias idênticas do ZIP e valida os hashes, o fluxo de backup/recuperação e as regressões de alias físico, trava não vazia e sufixo reservado na CLI extraída; também recusa fontes com hard links no empacotador. Na transição legada, verifica modo 0600 com umask 022, entrada preservada, rejeição de links simbólicos, excesso de tamanho, nome reservado e destino existente; oito processos concorrentes devem produzir exatamente uma saída completa, na fonte e no ZIP extraído.
 
 ## Próximo incremento
 
