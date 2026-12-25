@@ -376,6 +376,49 @@ try {
         expectCli(file_get_contents($database) === $fixture, 'size check does not alter input');
     }
 
+    // Keep catalog and writer-lock paths local and reject indirect files.
+    if (DIRECTORY_SEPARATOR === '/') {
+        $target = $folder . '/unrelated-synthetic.json';
+        $minimal = '{"version":1,"applications":[]}';
+        file_put_contents($target, $minimal);
+        unlink($database);
+        symlink($target, $database);
+        expectCli(cli(['summary'])[0] === 2, 'read refuses catalog symlink');
+        expectCli(cli(['add', 'link-test', 'Fictícia', 'Teste', '2026-12-01'])[0] === 2,
+            'writer refuses catalog symlink');
+        expectCli(is_link($database) && file_get_contents($target) === $minimal,
+            'catalog symlink and target preserved');
+        unlink($database);
+        symlink($folder . '/missing.json', $database);
+        expectCli(cli(['summary'])[0] === 2 && cli(['add', 'dangling', 'Fictícia', 'Teste', '2026-12-01'])[0] === 2,
+            'broken catalog symlink rejected, not replaced');
+        expectCli(is_link($database), 'broken link preserved');
+        unlink($database);
+        file_put_contents($database, $minimal);
+        unlink($database . '.lock');
+        symlink($target, $database . '.lock');
+        expectCli(cli(['add', 'bad-lock', 'Fictícia', 'Teste', '2026-12-01'])[0] === 2,
+            'writer refuses lock symlink');
+        expectCli(is_link($database . '.lock') && file_get_contents($target) === $minimal &&
+            file_get_contents($database) === $minimal, 'invalid lock preserves both files');
+        expectCli(cli(['backup', $folder . '/invalid-backup.json'])[0] === 2 &&
+            !file_exists($folder . '/invalid-backup.json'), 'backup shares symlink lock rejection');
+        unlink($database . '.lock');
+        link($target, $database . '.lock');
+        expectCli(cli(['add', 'hard-lock', 'Fictícia', 'Teste', '2026-12-01'])[0] === 2,
+            'writer refuses multiply linked lock');
+        expectCli(file_get_contents($target) === $minimal && file_get_contents($database) === $minimal,
+            'hardlinked lock preserves both files');
+        expectCli(cli(['backup', $folder . '/invalid-backup.json'])[0] === 2 &&
+            !file_exists($folder . '/invalid-backup.json'), 'backup shares hardlink lock rejection');
+        unlink($database . '.lock');
+        unlink($target);
+        expectCli(cli(['add', 'private-file', 'Fictícia', 'Teste', '2026-12-01'])[0] === 0, 'valid local write');
+        clearstatcache();
+        expectCli((fileperms($database) & 0777) === 0600 && (fileperms($database . '.lock') & 0777) === 0600,
+            'catalog and writer lock private');
+    }
+
     // Resume metadata is an opaque local label: never included in reports.
     file_put_contents($database, '{"version":1,"applications":[]}');
     [$exit] = cli(['add', 'cv-legacy', 'Empresa Fictícia', 'QA', '2026-10-01']);
@@ -404,7 +447,7 @@ try {
     $stored = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
     expectCli(!array_key_exists('versao_curriculo', $stored['applications'][1]), 'cleared field omitted from JSON');
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key and byte-limit regressions passed.\n";
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit and private-path regressions passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

@@ -34,6 +34,7 @@ final class Storage
 
     private static function loadCatalog(string $path, bool $forUpdate = false): array
     {
+        self::rejectIndirectCatalog($path);
         if (!file_exists($path)) {
             return [];
         }
@@ -133,10 +134,8 @@ final class Storage
     {
         $path = $filename ?? self::defaultPath();
         self::ensureDirectory(dirname($path));
-        $lock = fopen($path . '.lock', 'c');
-        if ($lock === false) {
-            throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
-        }
+        self::rejectIndirectCatalog($path);
+        $lock = self::openLock($path . '.lock');
         try {
             if (!flock($lock, LOCK_EX)) {
                 throw new RuntimeException('Não foi possível travar o catálogo.');
@@ -163,6 +162,7 @@ final class Storage
         if (strlen($body) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Catálogo excede 1 MB.');
         }
+        self::rejectIndirectCatalog($path);
         $directory = dirname($path);
         self::ensureDirectory($directory);
         $temp = tempnam($directory, '.gx-app-');
@@ -170,11 +170,14 @@ final class Storage
             throw new RuntimeException('Não foi possível criar arquivo temporário.');
         }
         try {
-            chmod($temp, 0600);
+            if (realpath(dirname($temp)) !== realpath($directory) || !@chmod($temp, 0600)) {
+                throw new RuntimeException('Falha ao preparar documento privado.');
+            }
             $written = file_put_contents($temp, $body, LOCK_EX);
             if ($written !== strlen($body)) {
                 throw new RuntimeException('Falha ao gravar documento.');
             }
+            self::rejectIndirectCatalog($path);
             if (!rename($temp, $path)) {
                 throw new RuntimeException('Falha ao substituir documento.');
             }
@@ -193,14 +196,7 @@ final class Storage
         if (!is_file($path) || !is_readable($path) || is_link($path)) {
             throw new RuntimeException('Catálogo original indisponível.');
         }
-        $lockPath = $path . '.lock';
-        if (is_link($lockPath) || (file_exists($lockPath) && !is_file($lockPath))) {
-            throw new RuntimeException('Trava do catálogo inválida.');
-        }
-        $lock = @fopen($lockPath, 'c');
-        if ($lock === false) {
-            throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
-        }
+        $lock = self::openLock($path . '.lock');
         try {
             if (!flock($lock, LOCK_SH) || !is_file($path) || is_link($path)) {
                 throw new RuntimeException('Catálogo original indisponível.');
@@ -244,6 +240,49 @@ final class Storage
             }
         } finally {
             @unlink($temp);
+        }
+    }
+
+    // A trusted private parent directory is required; these checks reject
+    // accidental indirection and don't claim protection against directory races.
+    private static function rejectIndirectCatalog(string $path): void
+    {
+        clearstatcache(true, $path);
+        if (is_link($path)) {
+            throw new RuntimeException('Catálogo não pode ser link simbólico.');
+        }
+    }
+
+    private static function openLock(string $path)
+    {
+        clearstatcache(true, $path);
+        $before = @lstat($path);
+        if ($before !== false && (($before['mode'] & 0170000) !== 0100000 || $before['nlink'] !== 1)) {
+            throw new RuntimeException('Trava do catálogo inválida.');
+        }
+        $mask = umask(0077);
+        try {
+            $lock = @fopen($path, 'c');
+        } finally {
+            umask($mask);
+        }
+        if ($lock === false) {
+            throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
+        }
+        try {
+            clearstatcache(true, $path);
+            $current = @lstat($path);
+            $opened = fstat($lock);
+            if ($current === false || $opened === false ||
+                ($current['mode'] & 0170000) !== 0100000 || $current['nlink'] !== 1 ||
+                $opened['dev'] !== $current['dev'] || $opened['ino'] !== $current['ino'] ||
+                !@chmod($path, 0600)) {
+                throw new RuntimeException('Trava do catálogo inválida ou não privada.');
+            }
+            return $lock;
+        } catch (\Throwable $error) {
+            fclose($lock);
+            throw $error;
         }
     }
 

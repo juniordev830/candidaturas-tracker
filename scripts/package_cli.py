@@ -14,7 +14,7 @@ FILES = (
 
 
 def package(root: Path, destination: Path) -> None:
-    entries = {"VERSION.txt": b"1.0.1\n"}
+    entries = {"VERSION.txt": b"1.0.2\n"}
     for name in FILES:
         path = root / name
         if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents) if root in p.parents):

@@ -15,7 +15,7 @@ iniciais, mas não integram esta versão.
 | [main.php](main.php) | Exemplo original de transições e autoteste |
 | [cli/tracker.php](cli/tracker.php) | Argumentos, comandos e apresentação de resultados |
 | [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores |
-| [src/Storage.php](src/Storage.php) | Leitura, validação, bloqueio de escritores e substituição do catálogo JSON |
+| [src/Storage.php](src/Storage.php) | Leitura, validação, bloqueio privado de escritores, backup e substituição do catálogo JSON |
 | [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
 | [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, projeções sem notas e salários, paginação e totais |
 | [laravel/app/Http/Middleware/RequireApiToken.php](laravel/app/Http/Middleware/RequireApiToken.php) | Autenticação de proprietário local com token |
@@ -26,7 +26,7 @@ A CLI usa Applications para validar as alterações. Storage::update() adquire
 o bloqueio do arquivo auxiliar, lê o documento atual, aplica a operação, valida
 e grava em arquivo temporário antes da substituição do JSON. Leituras usam o
 catálogo sem alterações. A API Laravel lê o mesmo catálogo e não dispõe de
-rotas de escrita. CSV é emitido na saída padrão.
+rotas de escrita. CSV é emitido na saída padrão. Catálogos por links simbólicos são recusados; backup e atualização usam a mesma rotina de abertura de trava regular, sem múltiplos links físicos e com modo 0600 em Linux. O diretório pai precisa ser privado e confiável.
 
 Consulte o [diagrama no README](README.md#mapa-de-arquitetura) e o
 [contrato HTTP](laravel/README.md).
