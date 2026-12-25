@@ -34,7 +34,7 @@ final class Storage
 
     private static function loadCatalog(string $path, bool $forUpdate = false): array
     {
-        self::rejectIndirectCatalog($path);
+        self::checkCatalogPath($path, $forUpdate);
         if (!file_exists($path)) {
             return [];
         }
@@ -133,13 +133,16 @@ final class Storage
     public static function update(callable $modify, ?string $filename = null): int
     {
         $path = $filename ?? self::defaultPath();
+        self::checkDestinationName($path);
         self::ensureDirectory(dirname($path));
-        self::rejectIndirectCatalog($path);
-        $lock = self::openLock($path . '.lock');
+        self::checkCatalogPath($path, true);
+        $lockPath = $path . '.lock';
+        $lock = self::openLock($lockPath);
         try {
             if (!flock($lock, LOCK_EX)) {
                 throw new RuntimeException('Não foi possível travar o catálogo.');
             }
+            self::checkOpenedLock($lock, $lockPath);
             // Keep the lock file in place so waiting writers share the same lock.
             return self::save($modify(self::loadCatalog($path, forUpdate: true)), $path);
         } finally {
@@ -162,7 +165,8 @@ final class Storage
         if (strlen($body) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Catálogo excede 1 MB.');
         }
-        self::rejectIndirectCatalog($path);
+        self::checkDestinationName($path);
+        self::checkCatalogPath($path, true);
         $directory = dirname($path);
         self::ensureDirectory($directory);
         $temp = tempnam($directory, '.gx-app-');
@@ -177,7 +181,7 @@ final class Storage
             if ($written !== strlen($body)) {
                 throw new RuntimeException('Falha ao gravar documento.');
             }
-            self::rejectIndirectCatalog($path);
+            self::checkCatalogPath($path, true);
             if (!rename($temp, $path)) {
                 throw new RuntimeException('Falha ao substituir documento.');
             }
@@ -192,13 +196,21 @@ final class Storage
     /** Copy one validated, immutable snapshot without overwriting any destination. */
     public static function backup(string $destination, ?string $filename = null): void
     {
+        self::checkDestinationName($destination);
         $path = $filename ?? self::defaultPath();
-        if (!is_file($path) || !is_readable($path) || is_link($path)) {
+        self::checkCatalogPath($path);
+        if (!is_file($path) || !is_readable($path)) {
             throw new RuntimeException('Catálogo original indisponível.');
         }
-        $lock = self::openLock($path . '.lock');
+        $lockPath = $path . '.lock';
+        $lock = self::openLock($lockPath);
         try {
-            if (!flock($lock, LOCK_SH) || !is_file($path) || is_link($path)) {
+            if (!flock($lock, LOCK_SH)) {
+                throw new RuntimeException('Catálogo original indisponível.');
+            }
+            self::checkOpenedLock($lock, $lockPath);
+            self::checkCatalogPath($path);
+            if (!is_file($path)) {
                 throw new RuntimeException('Catálogo original indisponível.');
             }
             $body = @file_get_contents($path, false, null, 0, self::MAX_BYTES + 1);
@@ -245,11 +257,44 @@ final class Storage
 
     // A trusted private parent directory is required; these checks reject
     // accidental indirection and don't claim protection against directory races.
-    private static function rejectIndirectCatalog(string $path): void
+    private static function checkCatalogPath(string $path, bool $forUpdate = false): void
     {
         clearstatcache(true, $path);
-        if (is_link($path)) {
-            throw new RuntimeException('Catálogo não pode ser link simbólico.');
+        $info = @lstat($path);
+        if ($info === false) {
+            return;
+        }
+        if (($info['mode'] & 0170000) !== 0100000) {
+            throw new RuntimeException('Catálogo deve ser arquivo regular, sem link simbólico.');
+        }
+        // A path-based writer lock cannot coordinate aliases of the same inode.
+        // Replacing one name would leave stale private data under another.
+        if ($forUpdate && $info['nlink'] !== 1) {
+            throw new RuntimeException('Catálogo com links físicos não pode ser gravado.');
+        }
+    }
+
+    private static function checkDestinationName(string $path): void
+    {
+        // A writer or a backup must not create a catalog where another
+        // process expects an empty, persistent lock file.
+        $name = basename(rtrim($path, DIRECTORY_SEPARATOR));
+        if (str_ends_with(strtolower($name), '.lock')) {
+            throw new RuntimeException('Nome reservado à trava do catálogo.');
+        }
+    }
+
+    private static function checkOpenedLock($lock, string $path): void
+    {
+        clearstatcache(true, $path);
+        $current = @lstat($path);
+        $opened = fstat($lock);
+        if ($current === false || $opened === false ||
+            ($current['mode'] & 0170000) !== 0100000 || $current['nlink'] !== 1 ||
+            ($opened['mode'] & 0170000) !== 0100000 || $opened['nlink'] !== 1 ||
+            $opened['size'] !== 0 || $current['size'] !== 0 ||
+            $opened['dev'] !== $current['dev'] || $opened['ino'] !== $current['ino']) {
+            throw new RuntimeException('Trava do catálogo inválida ou não vazia.');
         }
     }
 
@@ -257,7 +302,7 @@ final class Storage
     {
         clearstatcache(true, $path);
         $before = @lstat($path);
-        if ($before !== false && (($before['mode'] & 0170000) !== 0100000 || $before['nlink'] !== 1)) {
+        if ($before !== false && (($before['mode'] & 0170000) !== 0100000 || $before['nlink'] !== 1 || $before['size'] !== 0)) {
             throw new RuntimeException('Trava do catálogo inválida.');
         }
         $mask = umask(0077);
@@ -270,13 +315,8 @@ final class Storage
             throw new RuntimeException('Não foi possível abrir a trava do catálogo.');
         }
         try {
-            clearstatcache(true, $path);
-            $current = @lstat($path);
-            $opened = fstat($lock);
-            if ($current === false || $opened === false ||
-                ($current['mode'] & 0170000) !== 0100000 || $current['nlink'] !== 1 ||
-                $opened['dev'] !== $current['dev'] || $opened['ino'] !== $current['ino'] ||
-                !@chmod($path, 0600)) {
+            self::checkOpenedLock($lock, $path);
+            if (!@chmod($path, 0600)) {
                 throw new RuntimeException('Trava do catálogo inválida ou não privada.');
             }
             return $lock;

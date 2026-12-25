@@ -10,7 +10,7 @@ CLI PHP de acompanhamento local de candidaturas com histórico, indicadores e ex
 
 ## Validar mudanças
 
-`php -l main.php`; `php main.php --self-test`; `php tests/ApplicationsTest.php`; `php tests/CliTest.php`.
+`php -l main.php`; `php main.php --self-test`; `php tests/ApplicationsTest.php`; `php tests/CliTest.php`; `python3 tests/test_package.py` (Linux).
 
 Para o módulo HTTP, execute em `laravel/`: `composer install --no-interaction --prefer-dist`, `composer validate --no-check-publish`, `composer audit`, `php artisan route:list --json` e `composer test`. Use um catálogo fictício e token local também ao testar o servidor em loopback.
 
@@ -18,7 +18,7 @@ Usar somente dados fictícios e registrar comandos executados com resultados no 
 
 ## Cenários de regressão
 
-Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs e chaves JSON (inclusive escapes equivalentes), limites de leitura 999.999/1.000.000/1.000.001 bytes, ausência de mutação ao recusar JSON ambíguo, busca por acentos e neutralização de fórmulas no CSV.
+Validar etapa desconhecida, data inválida, histórico ordenado, duplicidade de IDs e chaves JSON (inclusive escapes equivalentes), limites de leitura 999.999/1.000.000/1.000.001 bytes, ausência de mutação ao recusar JSON ambíguo, busca por acentos e neutralização de fórmulas no CSV. O teste Python constrói duas cópias idênticas do ZIP e valida os hashes, o fluxo de backup/recuperação e as regressões de alias físico, trava não vazia e sufixo reservado na CLI extraída; também recusa fontes com hard links no empacotador.
 
 ## Próximo incremento
 

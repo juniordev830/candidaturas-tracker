@@ -1,7 +1,7 @@
 # Instalação local — candidato 1.0.2
 
 Escopo: CLI PHP 8.3/8.4 em Linux; não requer Composer nem banco de dados.
-Python 3 só é necessário para montar o candidato. O ZIP não inclui Laravel,
+Python 3 só é necessário para montar o candidato. O empacotador recusa fontes com links simbólicos ou múltiplos links físicos; use checkout e pasta de saída confiáveis. O ZIP não inclui Laravel,
 dados, exemplos de perfis, dependências instaladas ou arquivos de currículo.
 A licença do código ainda não está definida; não redistribua comercialmente
 sem autorização dos titulares.
@@ -35,7 +35,7 @@ A publicação da cópia usa link físico exclusivo na pasta de destino:
 use filesystem local compatível; não há fallback inseguro. As cópias
 contêm registros e metadados completos, não ficam criptografadas. O
 comando não envia dados nem inclui caminhos/valores pessoais na saída
-normal. Não use uma pasta acessível a outros usuários. A CLI recusa links simbólicos no catálogo e trava não regular, simbólica ou com múltiplos links físicos. O arquivo gravado e a trava usam modo 0600 em Linux; isso não criptografa os dados. O diretório pai precisa ser confiável: os testes não garantem proteção contra trocas concorrentes do caminho por terceiros com acesso à pasta. O backup usa trava compartilhada no mesmo arquivo auxiliar dos escritores,
+normal. Não use uma pasta acessível a outros usuários. A CLI recusa arquivos não regulares e links simbólicos no catálogo. Gravações exigem um único link físico; consultas e backups independentes continuam possíveis com aliases físicos. Use uma cópia validada em destino independente para editar sem deixar outra referência apontar para dados antigos. A trava deve ser vazia, regular e ter um único link físico. O sufixo `.lock` é reservado e não pode ser usado como destino de catálogo ou backup. O arquivo gravado e a trava usam modo 0600 em Linux; isso não criptografa os dados. O diretório pai precisa ser confiável: os testes não garantem proteção contra trocas concorrentes do caminho por terceiros com acesso à pasta. O backup usa trava compartilhada no mesmo arquivo auxiliar dos escritores,
 que substituem o catálogo atomicamente. Não apague a trava; edição
 manual concorrente não é suportada.
 
