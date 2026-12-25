@@ -20,7 +20,7 @@ flowchart TD
     CLI("Comandos de terminal<br/>cli/tracker.php")
     API("API opcional de consulta<br/>laravel/routes/api.php")
     D("Regras e versão do currículo<br/>src/Applications.php")
-    S("Persistência do catálogo JSON<br/>src/Storage.php")
+    S("Persistência JSON e trava privada<br/>src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
     CLI -->|"valida valores e transições"| D
     CLI -->|"consulta e atualiza o catálogo"| S
@@ -150,13 +150,13 @@ php cli/tracker.php --file /tmp/candidaturas-teste.json summary
 
 Por padrão, o catálogo reside em `~/.gx-candidaturas/candidaturas.json` (ou no caminho definido por `GX_APPLICATIONS_FILE`). É um protótipo local sem criptografia, autenticação ou acesso multiusuário; não armazene senhas nem dados reais de recrutadores no GitHub.
 
-A CLI serializa alterações concorrentes ao mesmo catálogo local com um arquivo auxiliar `.lock` ao lado do JSON. Ele não guarda candidaturas e deve permanecer no lugar enquanto houver processos usando o catálogo. Para alterações concorrentes pela biblioteca, use `Storage::update()`; `Storage::save()` apenas substitui um documento completo.
+A CLI serializa alterações concorrentes ao mesmo catálogo local com um arquivo auxiliar `.lock` ao lado do JSON. Ele não guarda candidaturas e deve permanecer no lugar enquanto houver processos usando o catálogo. A leitura e escrita recusam catálogos que sejam links simbólicos (inclusive quebrados); escrita e backup recusam travas não regulares, simbólicas ou com múltiplos links físicos. Em Linux, catálogo gravado e trava usam modo 0600. O diretório pai deve ser privado e confiável; não há garantia contra trocas concorrentes de caminhos por terceiros com acesso ao diretório. Para alterações concorrentes pela biblioteca, use `Storage::update()`; `Storage::save()` apenas substitui um documento completo.
 
 O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e limita a leitura a **1.000.000 de bytes** (incluindo espaços e BOM). Chaves JSON duplicadas, inclusive equivalentes após decodificar escapes Unicode, são recusadas na CLI e API sem gravar alterações. O erro não divulga o nome da chave nem os valores. A busca textual é simples; não implementa sincronização com plataformas de vagas nem notificação de empregadores.
 
 ## Preparação para distribuição comercial
 
-O CLI é executável localmente sem Composer. O candidato 1.0.1 possui [pacote ZIP reproduzível, instalação, backup e recuperação](docs/INSTALACAO-CLI.md) e [histórico de versões](CHANGELOG.md). Ainda não é release comercial: falta a definição de licença do projeto (nenhum arquivo de licença declarado), validação de outras plataformas e revisão da proteção operacional dos dados pessoais em texto claro. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
+O CLI é executável localmente sem Composer. O candidato 1.0.2 possui [pacote ZIP reproduzível, instalação, backup e recuperação](docs/INSTALACAO-CLI.md) e [histórico de versões](CHANGELOG.md). Ainda não é release comercial: falta a definição de licença do projeto (nenhum arquivo de licença declarado), validação de outras plataformas e revisão da proteção operacional dos dados pessoais em texto claro. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
 
 ## API reutilizável
 

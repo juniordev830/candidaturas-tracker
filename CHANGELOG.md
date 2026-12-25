@@ -1,5 +1,10 @@
 # Histórico
 
+## 1.0.2 (candidato local)
+- CLI e leitor de catálogo recusam links simbólicos, inclusive quebrados.
+- Escrita e cópia compartilham validação da trava regular, sem aliases físicos.
+- Arquivos temporários e travas privadas em Linux; testes de indirection e permissões.
+
 ## 1.0.1 (candidato local)
 - ZIP CLI reproduzível, manifesto de integridade e instruções de instalação/retorno.
 - Comando `backup` copia um catálogo validado sem sobrescrever, preservando seus bytes.

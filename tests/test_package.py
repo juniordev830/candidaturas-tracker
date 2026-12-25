@@ -34,7 +34,7 @@ class PackageTests(unittest.TestCase):
                 self.assertIsNone(z.testzip())
                 self.assertEqual(set(z.namelist()), EXPECTED)
                 z.extractall(app)
-            self.assertEqual((app / "VERSION.txt").read_text(), "1.0.1\n")
+            self.assertEqual((app / "VERSION.txt").read_text(), "1.0.2\n")
             self.assertEqual((app / "README.md").read_bytes(), (app / "docs/INSTALACAO-CLI.md").read_bytes())
             for line in (app / "SHA256SUMS").read_text().splitlines():
                 digest, name = line.split("  ", 1)
