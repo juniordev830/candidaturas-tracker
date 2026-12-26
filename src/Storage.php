@@ -34,9 +34,15 @@ final class Storage
 
     private static function loadCatalog(string $path, bool $forUpdate = false): array
     {
+        $body = self::readCatalogBody($path, $forUpdate);
+        return $body === null ? [] : self::decodeCatalog($body, $forUpdate);
+    }
+
+    private static function readCatalogBody(string $path, bool $forUpdate): ?string
+    {
         self::checkCatalogPath($path, $forUpdate);
         if (!file_exists($path)) {
-            return [];
+            return null;
         }
         if (!is_file($path) || !is_readable($path)) {
             throw new RuntimeException('Arquivo não pode ser lido.');
@@ -49,7 +55,7 @@ final class Storage
         if (strlen($body) > self::MAX_BYTES) {
             throw new RuntimeException('Arquivo excede 1 MB.');
         }
-        return self::decodeCatalog($body, $forUpdate);
+        return $body;
     }
 
     private static function decodeCatalog(string $body, bool $forUpdate): array
@@ -144,7 +150,9 @@ final class Storage
             }
             self::checkOpenedLock($lock, $lockPath);
             // Keep the lock file in place so waiting writers share the same lock.
-            return self::save($modify(self::loadCatalog($path, forUpdate: true)), $path);
+            $snapshot = self::readCatalogBody($path, true);
+            $records = $snapshot === null ? [] : self::decodeCatalog($snapshot, true);
+            return self::writeCatalog($modify($records), $path, true, $snapshot);
         } finally {
             fclose($lock);
         }
@@ -152,8 +160,12 @@ final class Storage
 
     public static function save(array $records, ?string $filename = null): int
     {
+        return self::writeCatalog($records, $filename ?? self::defaultPath());
+    }
+
+    private static function writeCatalog(array $records, string $path, bool $guardSnapshot = false, ?string $snapshot = null): int
+    {
         $registry = Applications::validateRegistry($records);
-        $path = $filename ?? self::defaultPath();
         $payload = [
             'version' => self::VERSION,
             'applications' => $registry,
@@ -182,6 +194,11 @@ final class Storage
                 throw new RuntimeException('Falha ao gravar documento.');
             }
             self::checkCatalogPath($path, true);
+            // Detect non-cooperating writers before publication. This is not an
+            // atomic compare-and-swap; the directory must remain trusted.
+            if ($guardSnapshot && self::readCatalogBody($path, true) !== $snapshot) {
+                throw new RuntimeException('Catálogo alterado externamente; nenhuma alteração gravada.');
+            }
             if (!rename($temp, $path)) {
                 throw new RuntimeException('Falha ao substituir documento.');
             }
