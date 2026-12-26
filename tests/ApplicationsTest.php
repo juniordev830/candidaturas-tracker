@@ -203,6 +203,39 @@ try {
     @rmdir($folder);
 }
 
+// Changes by another writer outside the common lock must not be overwritten.
+$folder = sys_get_temp_dir() . '/gx-app-snapshot-' . bin2hex(random_bytes(6));
+mkdir($folder, 0700);
+$file = $folder . '/catalog.json';
+try {
+    foreach (['changed', 'removed', 'created'] as $scenario) {
+        if ($scenario !== 'created') {
+            Storage::save([$screening], $file);
+        }
+        $external = json_encode(['version' => 1, 'applications' => [example('external')]], JSON_THROW_ON_ERROR);
+        fails(static function () use ($file, $scenario, $external): void {
+            Storage::update(static function (array $records) use ($file, $scenario, $external): array {
+                if ($scenario === 'removed') {
+                    unlink($file);
+                } else {
+                    file_put_contents($file, $external);
+                }
+                return [...$records, example('new-record')];
+            }, $file);
+        }, 'update rejects externally ' . $scenario . ' catalog');
+        ok($scenario === 'removed' ? !file_exists($file) : file_get_contents($file) === $external,
+            'external ' . $scenario . ' catalog remains intact');
+        ok(glob($folder . '/.gx-app-*') === [], 'no temporary file left');
+        if (file_exists($file)) {
+            unlink($file);
+        }
+    }
+} finally {
+    @unlink($file);
+    @unlink($file . '.lock');
+    @rmdir($folder);
+}
+
 // Object key ordering in JSON is not semantically meaningful.
 $ordered = Applications::advance(example('reordered-history'), 'triagem', '2026-10-02');
 $ordered['historico'][0] = ['data' => '2026-10-02', 'para' => 'triagem', 'de' => 'enviada'];

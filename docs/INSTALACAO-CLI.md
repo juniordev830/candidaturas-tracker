@@ -37,7 +37,7 @@ contêm registros e metadados completos, não ficam criptografadas. O
 comando não envia dados nem inclui caminhos/valores pessoais na saída
 normal. Não use uma pasta acessível a outros usuários. A CLI recusa arquivos não regulares e links simbólicos no catálogo. Gravações exigem um único link físico; consultas e backups independentes continuam possíveis com aliases físicos. Use uma cópia validada em destino independente para editar sem deixar outra referência apontar para dados antigos. A trava deve ser vazia, regular e ter um único link físico. O sufixo `.lock` é reservado e não pode ser usado como destino de catálogo ou backup. O arquivo gravado e a trava usam modo 0600 em Linux; isso não criptografa os dados. O diretório pai precisa ser confiável: os testes não garantem proteção contra trocas concorrentes do caminho por terceiros com acesso à pasta. O backup usa trava compartilhada no mesmo arquivo auxiliar dos escritores,
 que substituem o catálogo atomicamente. Não apague a trava; edição
-manual concorrente não é suportada.
+manual concorrente não é suportada. `Storage::update()` compara o conteúdo ou a ausência do catálogo imediatamente antes da substituição e rejeita mudanças externas detectadas, sem eliminar a janela entre a conferência e a troca.
 
 Para atualizar, exporte uma cópia validada previamente, extraia a nova
 versão em pasta independente, teste com a cópia e só então use o catálogo

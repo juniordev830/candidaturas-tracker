@@ -1,6 +1,7 @@
 # Histórico
 
 ## Não publicado
+- Atualizações recusam alterações externas detectadas (edição, criação ou remoção), preservando o catálogo e limpando o temporário.
 - Proteção da saída da transição legada: temporário privado, sincronização e publicação exclusiva; entrada regular limitada a 1 MB.
 - Gravações recusam aliases físicos de catálogos; consultas e backups independentes permanecem disponíveis.
 - Travas vazias e de link físico único, com sufixo reservado para o protocolo de bloqueio.
