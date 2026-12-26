@@ -22,7 +22,9 @@ compartilhe com terceiros e mantenha cópias em armazenamento privado.
 
 `php cli/tracker.php --file dados.json remove ID --simular` verifica um ID
 sem modificar o catálogo nem mostrar empresa, cargo, histórico ou notas.
-A prévia não reserva a exclusão nem garante permissões de gravação;
+Valida os campos da raiz, o caminho gravável (sem aliases físicos) e o
+limite de 1 MB após serializar o catálogo restante.
+A prévia não reserva a exclusão nem verifica a trava ou permissões de gravação;
 o comando `remove ID` repete a validação dentro da trava e exclui
 definitivamente. Preserve um backup privado antes de excluir.
 
