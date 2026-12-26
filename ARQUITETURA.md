@@ -39,7 +39,7 @@ restrinja o acesso ao computador. A API exige token local, deve escutar apenas
 em loopback e omite notas, pretensão salarial e versões de currículo, mas pode retornar nomes de
 empresas e histórico. Não oferece autenticação multiusuário, publicação
 externa, sincronização ou envio de mensagens. A exclusão pela CLI é definitiva
-no arquivo escolhido; preserve cópias de segurança privadas.
+no arquivo escolhido; preserve cópias de segurança privadas. A opção `remove ID --simular` aplica a mesma transformação de domínio a uma leitura pontual, sem escrita nem trava, e não substitui a validação da exclusão real.
 
 ## Validação
 

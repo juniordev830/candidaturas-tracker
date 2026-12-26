@@ -19,7 +19,7 @@ function usage(): string
         '  add ID EMPRESA CARGO AAAA-MM-DD [ORIGEM] [SALARIO_CENTAVOS] [--resume-version VERSAO]',
         '  resume-version ID [VERSAO|--clear]',
         '  advance ID ETAPA AAAA-MM-DD',
-        '  remove ID',
+        '  remove ID [--simular]',
         '  list [ETAPA|all] [BUSCA]',
         '  history ID',
         '  note ID [--stdin]',
@@ -141,8 +141,15 @@ function run(array $args): int
             return 0;
 
         case 'remove':
-            if (count($values) !== 1) {
-                throw new InvalidArgumentException('Uso: remove ID');
+            $preview = count($values) === 2 && $values[1] === '--simular';
+            if (count($values) !== 1 && !$preview) {
+                throw new InvalidArgumentException('Uso: remove ID [--simular]');
+            }
+            if ($preview) {
+                // Same domain validation as the real operation, without a write lock.
+                Applications::remove(Storage::load($path), $values[0]);
+                echo "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n";
+                return 0;
             }
             Storage::update(static fn(array $records): array => Applications::remove($records, $values[0]), $path);
             echo "Candidatura excluída: {$values[0]}\n";
