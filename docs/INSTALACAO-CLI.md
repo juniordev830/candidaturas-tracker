@@ -50,3 +50,5 @@ sistemas operacionais comprovado. A API Laravel fica fora do ZIP.
 ### Compatibilidade com transição legada
 
 `php main.php entrada.json NOVA_ETAPA AAAA-MM-DD saida.json` preserva a entrada regular sem links simbólicos e aceita até 1 MB por arquivo. A saída nova é preparada com modo 0600 em Linux, sincronizada e publicada exclusivamente por link físico, sem sobrescrever nem aceitar o sufixo reservado `.lock`. Use um sistema de arquivos que suporte links físicos e diretório privado confiável.
+
+O CLI recusa controles C0, DEL e C1 nos campos empresa, cargo e origem; notas aceitam tabulação e LF. Catálogos existentes com esses caracteres proibidos precisam ser corrigidos em uma cópia privada; erros de validação não regravam o arquivo. Acentos e emojis UTF-8 válidos continuam disponíveis.
