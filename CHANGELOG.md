@@ -1,6 +1,7 @@
 # Histórico
 
 ## Não publicado
+- Prévia local de exclusão por ID com `remove ID --simular`, sem escrita, usando a mesma validação de domínio.
 - Atualizações recusam alterações externas detectadas (edição, criação ou remoção), preservando o catálogo e limpando o temporário.
 - Proteção da saída da transição legada: temporário privado, sincronização e publicação exclusiva; entrada regular limitada a 1 MB.
 - Gravações recusam aliases físicos de catálogos; consultas e backups independentes permanecem disponíveis.

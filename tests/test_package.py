@@ -219,6 +219,18 @@ try {
                 "--resume-version", "portfolio-v2")
             cli(catalog, "advance", "fixture", "triagem", "2026-12-02")
             snapshot = catalog.read_bytes()
+            preview_catalog = data / "preview.json"
+            preview_catalog.write_bytes(snapshot)
+            entries = set(data.iterdir())
+            result = cli(preview_catalog, "remove", "fixture", "--simular")
+            self.assertEqual(result.stdout,
+                             "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n")
+            self.assertEqual(result.stderr, "")
+            invalid = cli(preview_catalog, "remove", "absent", "--simular", ok=False)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertEqual(invalid.stdout, "")
+            self.assertEqual(preview_catalog.read_bytes(), snapshot)
+            self.assertEqual(set(data.iterdir()), entries)
             result = cli(catalog, "backup", str(backup))
             self.assertNotIn("portfolio-v2", result.stdout + result.stderr)
             self.assertEqual(backup.read_bytes(), snapshot)

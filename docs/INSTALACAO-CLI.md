@@ -18,6 +18,14 @@ Use um catálogo separado do código, em diretório privado (permissão 0700
 em Linux). O catálogo guarda informações pessoais em texto claro; não
 compartilhe com terceiros e mantenha cópias em armazenamento privado.
 
+## Prévia de exclusão
+
+`php cli/tracker.php --file dados.json remove ID --simular` verifica um ID
+sem modificar o catálogo nem mostrar empresa, cargo, histórico ou notas.
+A prévia não reserva a exclusão nem garante permissões de gravação;
+o comando `remove ID` repete a validação dentro da trava e exclui
+definitivamente. Preserve um backup privado antes de excluir.
+
 ## Backup e recuperação
 
 Com o catálogo existente e um diretório privado de backups já criado:

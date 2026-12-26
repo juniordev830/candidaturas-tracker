@@ -255,6 +255,21 @@ try {
     [$exit] = cli(['followup', '2026-11-01', '0']);
     expectCli($exit !== 0, 'invalid follow-up window');
 
+    // Preview shares removal validation without changing even catalog formatting.
+    $beforePreview = file_get_contents($database);
+    $entriesBeforePreview = scandir($folder);
+    [$exit, $text, $errors] = cli(['remove', 'job-01', '--simular']);
+    expectCli($exit === 0 && $text === "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n"
+        && $errors === '', 'preview reports one removal without exposing record details');
+    foreach ([['remove', 'ausente', '--simular'],
+        ['remove', 'job-01', '--simular', '--simular'],
+        ['remove', 'job-01', '--invalid']] as $invalid) {
+        [$exit, $stdout, $stderr] = cli($invalid);
+        expectCli($exit === 2 && $stdout === '' && $stderr !== '', 'preview rejects invalid removal');
+    }
+    expectCli(file_get_contents($database) === $beforePreview &&
+        scandir($folder) === $entriesBeforePreview, 'preview preserves catalog and directory entries');
+
     [$exit, $text] = cli(['remove', 'job-01']);
     expectCli($exit === 0, 'remove record');
     [$exit, $text] = cli(['summary']);
@@ -477,7 +492,7 @@ try {
         && file_get_contents($database) === $damaged, 'reject preexisting controls without exposing or rewriting them');
     file_put_contents($database, $validFixture);
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path and 21 control-character regression checks passed.\n";
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview and 21 control-character regression checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

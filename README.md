@@ -26,7 +26,7 @@ flowchart TD
     O("Novo JSON independente")
     L -->|"publica sem sobrescrever"| O
     CLI -->|"valida valores e transições"| D
-    CLI -->|"consulta e atualiza o catálogo"| S
+    CLI -->|"consulta, simula exclusão ou atualiza"| S
     CLI -->|"exporta registros selecionados"| C
     API -->|"consulta e resume candidaturas"| D
     API -->|"lê o catálogo configurado"| S
@@ -47,6 +47,7 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
 - Associação local de um identificador de versão do currículo enviado, sem armazenar o arquivo.
 - Validação de campos textuais antes da gravação ou consulta: não aceita controles C0, DEL ou C1 em empresa, cargo e origem; as notas preservam tabulação e quebra de linha LF. Acentos e emojis válidos são aceitos.
+- Prévia de exclusão por ID sem modificar o catálogo, com `remove ID --simular`.
 - Histórico cronológico das transições, consultável por ID no terminal com `history ID`.
 - Filtros por etapa e pesquisa por empresa, cargo ou ID, sem diferenciar letras maiúsculas de minúsculas, inclusive acentos em português (por exemplo, `ÁGUA` é encontrada por `água`). A busca mantém a diferença entre termos com e sem acento (`ação` e `acao`).
 - Lista de candidaturas ativas há determinado número de dias sem atualização; não envia mensagens automaticamente.
@@ -118,10 +119,12 @@ dentro do bloco, antes do parêntese final: `tracker overdue 2026-11-30 14`,
 `tracker summary`, `tracker csv triagem` ou `tracker remove teste-002`.
 O catálogo de demonstração e o arquivo auxiliar de bloqueio são descartados
 ao sair do bloco. Em um catálogo real, `remove ID` exclui o registro
-e seu histórico, sem simulação. Para experimentar uma exclusão sem perder
-dados, copie o arquivo JSON para um diretório privado e aponte
-`--file` para a cópia. Faça cópias de segurança periódicas quando não
-houver outra gravação em curso e preserve as permissões de acesso.
+e seu histórico. Adicione `--simular` ao final do comando para verificar
+se o ID existe e se a exclusão seria possível pelas regras do domínio, sem
+gravar o catálogo nem adquirir a trava de escrita. A prévia não reserva
+a alteração, não testa permissões de gravação e não confirma a exclusão
+real: o comando sem a opção valida novamente sob bloqueio. Faça cópias de
+segurança periódicas quando não houver outra gravação em curso e preserve as permissões de acesso.
 
 O comando `summary [ETAPA|all] [BUSCA]` retorna os indicadores em JSON para os mesmos filtros de `list`. Sem argumentos, mostra o catálogo completo; sem resultados, retorna os indicadores zerados. Use `all` para buscar em todas as etapas. O comando não altera o catálogo.
 
