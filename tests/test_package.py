@@ -35,6 +35,9 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(backup.read_bytes(), before)
             self.assertFalse(backup.samefile(alias))
             for path in (catalog, alias):
+                result = cli(path, "remove", "sample", "--simular")
+                self.assertEqual(result.returncode, 2, result.stdout)
+                self.assertIn("links físicos", result.stderr)
                 result = cli(path, "remove", "sample")
                 self.assertEqual(result.returncode, 2, result.stdout)
                 self.assertEqual(result.stdout, "")

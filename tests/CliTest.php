@@ -356,6 +356,32 @@ try {
         'updates refuse to discard unknown catalog metadata');
     expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
 
+    // Preview must reject the same catalog shape and size as an actual edit.
+    $entries = scandir($folder);
+    [$exit, $stdout, $stderr] = cli(['remove', $sample->id, '--simular']);
+    expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'campos desconhecidos'),
+        'preview refuses unknown root metadata just like actual removal');
+    expectCli(file_get_contents($database) === $withMetadata && scandir($folder) === $entries,
+        'metadata preview leaves exact bytes and directory entries unchanged');
+
+    $records = [];
+    for ($i = 0; $i < 820; $i++) {
+        $records[] = [...(array) $sample, 'id' => 'large-' . $i, 'notas' => str_repeat('x', 1000)];
+    }
+    $fixture = json_encode(['version' => 1, 'applications' => $records], JSON_THROW_ON_ERROR);
+    $after = json_encode(['version' => 1, 'applications' => array_slice($records, 1)],
+        JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+    expectCli(strlen($fixture) <= 1000000 && strlen($after) > 1000000, 'fixture crosses serialized limit');
+    file_put_contents($database, $fixture);
+    expectCli(cli(['summary'])[0] === 0, 'large compact catalog is readable');
+    foreach ([['remove', 'large-0', '--simular'], ['remove', 'large-0']] as $command) {
+        [$exit, $stdout, $stderr] = cli($command);
+        expectCli($exit === 2 && $stdout === '' && str_contains($stderr, '1 MB'),
+            'oversized canonical remainder rejected by ' . implode(' ', $command));
+        expectCli(file_get_contents($database) === $fixture && scandir($folder) === $entries,
+            'failed removal leaves exact original and directory entries unchanged');
+    }
+
     // Duplicate JSON keys must never silently discard records or private notes.
     $duplicateDocuments = [
         '{"version":2,"version":1,"applications":[]}',

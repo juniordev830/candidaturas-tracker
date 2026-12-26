@@ -146,8 +146,8 @@ function run(array $args): int
                 throw new InvalidArgumentException('Uso: remove ID [--simular]');
             }
             if ($preview) {
-                // Same domain validation as the real operation, without a write lock.
-                Applications::remove(Storage::load($path), $values[0]);
+                // Validate the writable shape and serialized result, without acquiring the lock.
+                Storage::previewUpdate(static fn(array $records): array => Applications::remove($records, $values[0]), $path);
                 echo "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n";
                 return 0;
             }

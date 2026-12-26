@@ -163,7 +163,17 @@ final class Storage
         return self::writeCatalog($records, $filename ?? self::defaultPath());
     }
 
-    private static function writeCatalog(array $records, string $path, bool $guardSnapshot = false, ?string $snapshot = null): int
+    /** Validate the same catalog transformation without creating a lock or writing. */
+    public static function previewUpdate(callable $modify, ?string $filename = null): void
+    {
+        $path = $filename ?? self::defaultPath();
+        self::checkDestinationName($path);
+        $records = self::loadCatalog($path, true);
+        self::encodeCatalog($modify($records));
+    }
+
+    /** @return array{string,int} */
+    private static function encodeCatalog(array $records): array
     {
         $registry = Applications::validateRegistry($records);
         $payload = [
@@ -177,6 +187,12 @@ final class Storage
         if (strlen($body) > self::MAX_BYTES) {
             throw new InvalidArgumentException('Catálogo excede 1 MB.');
         }
+        return [$body, count($registry)];
+    }
+
+    private static function writeCatalog(array $records, string $path, bool $guardSnapshot = false, ?string $snapshot = null): int
+    {
+        [$body, $count] = self::encodeCatalog($records);
         self::checkDestinationName($path);
         self::checkCatalogPath($path, true);
         $directory = dirname($path);
@@ -207,7 +223,7 @@ final class Storage
                 unlink($temp);
             }
         }
-        return count($registry);
+        return $count;
     }
 
     /** Copy one validated, immutable snapshot without overwriting any destination. */

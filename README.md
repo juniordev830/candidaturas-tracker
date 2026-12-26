@@ -26,7 +26,7 @@ flowchart TD
     O("Novo JSON independente")
     L -->|"publica sem sobrescrever"| O
     CLI -->|"valida valores e transições"| D
-    CLI -->|"consulta, simula exclusão ou atualiza"| S
+    CLI -->|"consulta, valida prévia ou atualiza"| S
     CLI -->|"exporta registros selecionados"| C
     API -->|"consulta e resume candidaturas"| D
     API -->|"lê o catálogo configurado"| S
@@ -47,7 +47,7 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
 - Associação local de um identificador de versão do currículo enviado, sem armazenar o arquivo.
 - Validação de campos textuais antes da gravação ou consulta: não aceita controles C0, DEL ou C1 em empresa, cargo e origem; as notas preservam tabulação e quebra de linha LF. Acentos e emojis válidos são aceitos.
-- Prévia de exclusão por ID sem modificar o catálogo, com `remove ID --simular`.
+- Prévia de exclusão por ID sem modificar o catálogo, com `remove ID --simular`: valida também o formato gravável e o limite de 1 MB após serialização.
 - Histórico cronológico das transições, consultável por ID no terminal com `history ID`.
 - Filtros por etapa e pesquisa por empresa, cargo ou ID, sem diferenciar letras maiúsculas de minúsculas, inclusive acentos em português (por exemplo, `ÁGUA` é encontrada por `água`). A busca mantém a diferença entre termos com e sem acento (`ação` e `acao`).
 - Lista de candidaturas ativas há determinado número de dias sem atualização; não envia mensagens automaticamente.
@@ -120,9 +120,9 @@ dentro do bloco, antes do parêntese final: `tracker overdue 2026-11-30 14`,
 O catálogo de demonstração e o arquivo auxiliar de bloqueio são descartados
 ao sair do bloco. Em um catálogo real, `remove ID` exclui o registro
 e seu histórico. Adicione `--simular` ao final do comando para verificar
-se o ID existe e se a exclusão seria possível pelas regras do domínio, sem
+se o ID existe e se o catálogo resultante respeita as regras de domínio, campos conhecidos, caminho de destino (inclusive aliases físicos) e limite de 1 MB após serialização, sem
 gravar o catálogo nem adquirir a trava de escrita. A prévia não reserva
-a alteração, não testa permissões de gravação e não confirma a exclusão
+a alteração, não testa a trava nem permissões de gravação e não confirma a exclusão
 real: o comando sem a opção valida novamente sob bloqueio. Faça cópias de
 segurança periódicas quando não houver outra gravação em curso e preserve as permissões de acesso.
 
