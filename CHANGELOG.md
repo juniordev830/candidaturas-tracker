@@ -1,6 +1,7 @@
 # Histórico
 
 ## Não publicado
+- Segurança da API Laravel opcional: Carbon atualizado de 3.15.2 para 3.17.0, corrigindo [GHSA-5cvh-686p-h46c](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5cvh-686p-h46c) e [GHSA-3hfg-7jjg-93f8](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-3hfg-7jjg-93f8). O pacote CLI não distribui Laravel nem Carbon.
 - Prévia local de exclusão por ID com `remove ID --simular`, sem escrita, usando a mesma validação de domínio.
 - Atualizações recusam alterações externas detectadas (edição, criação ou remoção), preservando o catálogo e limpando o temporário.
 - Proteção da saída da transição legada: temporário privado, sincronização e publicação exclusiva; entrada regular limitada a 1 MB.
