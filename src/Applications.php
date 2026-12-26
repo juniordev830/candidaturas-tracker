@@ -35,10 +35,11 @@ final class Applications
         if (!is_string($value) || strlen($value) > $limit * 4) {
             throw new InvalidArgumentException("Campo $field inválido.");
         }
+        // Inspect raw input before trim can discard leading or trailing controls.
         $clean = trim($value);
-        if ($clean === '' || preg_match('//u', $clean) !== 1 ||
+        if ($clean === '' || preg_match('//u', $value) !== 1 ||
             mbLength($clean) > $limit ||
-            preg_match('/[\x00-\x1F\x7F]/', $clean)) {
+            preg_match('/[\x00-\x1F\x7F-\x{009F}]/u', $value)) {
             throw new InvalidArgumentException("Campo $field vazio, grande demais ou com controle.");
         }
         return $clean;
@@ -72,7 +73,7 @@ final class Applications
             throw new InvalidArgumentException('Salário esperado em centavos inválido.');
         }
         if (strlen($notes) > 1000 || preg_match('//u', $notes) !== 1 ||
-            preg_match('/[\x00-\x08\x0B-\x1F]/', $notes)) {
+            preg_match('/[\x00-\x08\x0B-\x1F\x7F-\x{009F}]/u', $notes)) {
             throw new InvalidArgumentException('Observações inválidas.');
         }
         $record = [

@@ -447,7 +447,37 @@ try {
     $stored = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
     expectCli(!array_key_exists('versao_curriculo', $stored['applications'][1]), 'cleared field omitted from JSON');
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit and private-path regressions passed.\n";
+    // The local terminal must not receive control sequences from saved fields.
+    $before = file_get_contents($database);
+    $unsafe = ["\tEmpresa", "Empresa\n", "Empresa\u{009B}", "Empresa\u{0085}", "Empresa\x7F"];
+    foreach ($unsafe as $field) {
+        foreach ([['unsafe', $field, 'Cargo', '2026-12-01'],
+                  ['unsafe', 'Empresa', $field, '2026-12-01'],
+                  ['unsafe', 'Empresa', 'Cargo', '2026-12-01', $field]] as $values) {
+            [$exit, $stdout, $stderr] = cli(['add', ...$values]);
+            expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, $field)
+                && file_get_contents($database) === $before, 'reject text controls without changing catalog');
+        }
+    }
+    foreach (["nota\x7F", "nota\u{009B}", "nota\u{0085}", "nota\x1B"] as $note) {
+        [$exit, $stdout, $stderr] = cli(['note', 'cv-new', '--stdin'], $note);
+        expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, $note)
+            && file_get_contents($database) === $before, 'reject note controls without changing catalog');
+    }
+    $safe = "Observação fictícia ☀️\nSegunda linha\tcom tabulação";
+    expectCli(cli(['note', 'cv-new', '--stdin'], $safe)[0] === 0
+        && cli(['note', 'cv-new'])[1] === $safe, 'notes preserve valid UTF-8, newline and tab');
+    $validFixture = file_get_contents($database);
+    $damaged = json_decode($validFixture, true, flags: JSON_THROW_ON_ERROR);
+    $damaged['applications'][1]['empresa'] = "Fictícia\u{009B}";
+    $damaged = json_encode($damaged, JSON_THROW_ON_ERROR);
+    file_put_contents($database, $damaged);
+    [$exit, $stdout, $stderr] = cli(['list']);
+    expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, 'Fictícia')
+        && file_get_contents($database) === $damaged, 'reject preexisting controls without exposing or rewriting them');
+    file_put_contents($database, $validFixture);
+
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path and 21 control-character regression checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

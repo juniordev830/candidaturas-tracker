@@ -19,7 +19,7 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     CLI("Comandos de terminal<br/>cli/tracker.php")
     API("API opcional de consulta<br/>laravel/routes/api.php")
-    D("Regras e versão do currículo<br/>src/Applications.php")
+    D("Regras, versão do currículo e validação textual<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
     L("Transição legada e saída exclusiva privada<br/>main.php")
@@ -46,6 +46,7 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
 - Associação local de um identificador de versão do currículo enviado, sem armazenar o arquivo.
+- Validação de campos textuais antes da gravação ou consulta: não aceita controles C0, DEL ou C1 em empresa, cargo e origem; as notas preservam tabulação e quebra de linha LF. Acentos e emojis válidos são aceitos.
 - Histórico cronológico das transições, consultável por ID no terminal com `history ID`.
 - Filtros por etapa e pesquisa por empresa, cargo ou ID, sem diferenciar letras maiúsculas de minúsculas, inclusive acentos em português (por exemplo, `ÁGUA` é encontrada por `água`). A busca mantém a diferença entre termos com e sem acento (`ação` e `acao`).
 - Lista de candidaturas ativas há determinado número de dias sem atualização; não envia mensagens automaticamente.
