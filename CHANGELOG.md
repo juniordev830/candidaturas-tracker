@@ -1,6 +1,7 @@
 # Histórico
 
 ## Não publicado
+- Diagnósticos não repetem comandos desconhecidos; falhas de escrita em stdout retornam código 2, sem repetir alterações.
 - Comando `verify [--strict-schema]` para validar catálogos e backups existentes, distinguindo ausência de um catálogo vazio, sem escrita nem exposição de registros.
 - A prévia de exclusão recusa catálogos com metadados desconhecidos, aliases físicos ou resultado serializado acima de 1 MB, sem escrever nem adquirir trava.
 - Segurança da API Laravel opcional: Carbon atualizado de 3.15.2 para 3.17.0, corrigindo [GHSA-5cvh-686p-h46c](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-5cvh-686p-h46c) e [GHSA-3hfg-7jjg-93f8](https://github.com/CarbonPHP/carbon/security/advisories/GHSA-3hfg-7jjg-93f8). O pacote CLI não distribui Laravel nem Carbon.

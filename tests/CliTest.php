@@ -57,6 +57,45 @@ try {
     expectCli($exit === 2 && $output === '' && file_get_contents($database) === $original,
         'padding does not bypass overflow validation or mutate the catalog');
 
+    // Unknown command tokens may contain private text or terminal escapes.
+    $unknown = "PRIVATE-FIXTURE\x1B[2J";
+    [$exit, $stdout, $stderr] = cli([$unknown]);
+    expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, 'PRIVATE-FIXTURE')
+        && !str_contains($stderr, "\x1B"), 'unknown command diagnosis is private');
+    expectCli(file_get_contents($database) === $original, 'unknown command preserves catalog');
+    file_put_contents($database, '{invalid');
+    [$exit, $stdout, $stderr] = cli([$unknown]);
+    expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'Comando desconhecido')
+        && file_get_contents($database) === '{invalid', 'unknown command is rejected before opening catalog');
+    file_put_contents($database, $original);
+
+    // On Linux a failed stdout must not look like a successful operation.
+    if (is_file('/dev/full') || file_exists('/dev/full')) {
+        foreach ([['list'], ['summary'], ['csv'], ['add', 'failed-receipt', 'Empresa Teste',
+            'Cargo Teste', '2026-10-01']] as $args) {
+            $process = proc_open(
+                [PHP_BINARY, dirname(__DIR__) . '/cli/tracker.php', '--file', $database, ...$args],
+                [0 => ['pipe', 'r'], 1 => ['file', '/dev/full', 'w'], 2 => ['pipe', 'w']],
+                $pipes,
+                $folder
+            );
+            expectCli(is_resource($process), 'open process with failing stdout');
+            fclose($pipes[0]);
+            $stderr = stream_get_contents($pipes[2]);
+            fclose($pipes[2]);
+            expectCli(proc_close($process) === 2 && str_contains($stderr, 'Falha ao escrever'),
+                'output error is not success in ' . $args[0]);
+            expectCli(!str_contains($stderr, $folder), 'output error hides private path');
+            if ($args[0] !== 'add') {
+                expectCli(file_get_contents($database) === $original, 'failed report preserves catalog');
+            }
+        }
+        $after = json_decode(file_get_contents($database), true, flags: JSON_THROW_ON_ERROR);
+        expectCli(count($after['applications']) === 2
+            && $after['applications'][1]['id'] === 'failed-receipt', 'failed receipt does not repeat mutation');
+        file_put_contents($database, $original);
+    }
+
     // IDs são texto, mesmo quando têm o mesmo valor numérico.
     foreach ([['2', '1a', '1', '01', '10'], ['10', '01', '1', '1a', '2']] as $ids) {
         file_put_contents($database, '{"version":1,"applications":[]}');
@@ -570,7 +609,7 @@ try {
         && file_get_contents($database) === $damaged, 'reject preexisting controls without exposing or rewriting them');
     file_put_contents($database, $validFixture);
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview, verify and 21 control-character regression checks passed.\n";
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview, verify, 21 control-character regression checks, private command diagnostics and output failure checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

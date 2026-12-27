@@ -17,7 +17,7 @@ A CLI altera o catálogo local. A API Laravel é opcional e usa o mesmo modelo p
 ```mermaid
 flowchart TD
   subgraph APP["Componentes do projeto"]
-    CLI("Comandos de terminal<br/>cli/tracker.php")
+    CLI("Comandos de terminal e saída verificada<br/>cli/tracker.php")
     API("API opcional de consulta<br/>laravel/routes/api.php")
     D("Regras, versão do currículo e validação textual<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
@@ -219,3 +219,5 @@ O diretório [`laravel/`](laravel/README.md) contém uma API HTTP **somente leit
 ## Integração Laravel 13
 
 Proteção por token da API de consulta às candidaturas. [Instalação, endpoints, autenticação e testes](laravel/README.md). O módulo usa o mesmo catálogo e mantém os controles de leitura descritos acima.
+
+A CLI rejeita comandos desconhecidos antes de consultar o catálogo, sem repetir o argumento no diagnóstico. Falhas detectadas na escrita de stdout retornam código 2; se a confirmação de uma alteração ou backup falhar, confira o catálogo ou arquivo de destino antes de repetir, pois a operação pode já ter sido concluída.

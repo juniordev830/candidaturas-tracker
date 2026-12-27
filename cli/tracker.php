@@ -52,6 +52,18 @@ function number(string $value, string $field): int
     return $number;
 }
 
+// A failed receipt may follow a completed mutation. Never retry it implicitly.
+function writeOutput(string $text): void
+{
+    if ($text === '') {
+        return;
+    }
+    $written = @fwrite(STDOUT, $text);
+    if ($written !== strlen($text) || !@fflush(STDOUT)) {
+        throw new RuntimeException('Falha ao escrever a saída; confira o catálogo ou destino antes de repetir.');
+    }
+}
+
 function run(array $args): int
 {
     $path = null;
@@ -66,8 +78,14 @@ function run(array $args): int
     $command = $args[0] ?? 'help';
     $values = array_slice($args, 1);
     if ($command === 'help' || $command === '--help') {
-        echo usage();
+        writeOutput(usage());
         return 0;
+    }
+
+    if (!in_array($command, ['add', 'resume-version', 'advance', 'remove', 'list',
+        'history', 'note', 'overdue', 'followup', 'followup-csv', 'summary', 'csv',
+        'verify', 'backup'], true)) {
+        throw new InvalidArgumentException('Comando desconhecido. Use help.');
     }
 
     if ($command === 'verify') {
@@ -75,7 +93,7 @@ function run(array $args): int
             throw new InvalidArgumentException('Uso: verify [--strict-schema]');
         }
         Storage::verify($path, $values !== []);
-        echo "Catálogo válido.\n";
+        writeOutput("Catálogo válido.\n");
         return 0;
     }
 
@@ -84,7 +102,7 @@ function run(array $args): int
             throw new InvalidArgumentException('Uso: backup NOVO_ARQUIVO');
         }
         Storage::backup($values[0], $path);
-        echo "Cópia validada criada.\n";
+        writeOutput("Cópia validada criada.\n");
         return 0;
     }
 
@@ -115,7 +133,7 @@ function run(array $args): int
                 resumeVersion: $version
             );
             Storage::update(static fn(array $records): array => Applications::add($records, $item), $path);
-            echo 'Candidatura adicionada: ' . $item['id'] . "\n";
+            writeOutput('Candidatura adicionada: ' . $item['id'] . "\n");
             return 0;
 
         case 'resume-version':
@@ -126,12 +144,12 @@ function run(array $args): int
                 $version = $values[1] === '--clear' ? null : Applications::resumeVersion($values[1]);
                 Storage::update(static fn(array $records): array =>
                     Applications::setResumeVersion($records, $values[0], $version), $path);
-                echo "Associação atualizada: {$values[0]}\n";
+                writeOutput("Associação atualizada: {$values[0]}\n");
                 return 0;
             }
             foreach ($registry as $record) {
                 if ($record['id'] === $values[0]) {
-                    echo ($record['versao_curriculo'] ?? 'Sem versão de currículo associada.') . "\n";
+                    writeOutput(($record['versao_curriculo'] ?? 'Sem versão de currículo associada.') . "\n");
                     return 0;
                 }
             }
@@ -147,7 +165,7 @@ function run(array $args): int
                 ),
                 $path
             );
-            echo "Etapa atualizada: {$values[0]} => {$values[1]}\n";
+            writeOutput("Etapa atualizada: {$values[0]} => {$values[1]}\n");
             return 0;
 
         case 'remove':
@@ -158,11 +176,11 @@ function run(array $args): int
             if ($preview) {
                 // Validate the writable shape and serialized result, without acquiring the lock.
                 Storage::previewUpdate(static fn(array $records): array => Applications::remove($records, $values[0]), $path);
-                echo "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n";
+                writeOutput("Simulação: 1 candidatura seria excluída; catálogo não alterado.\n");
                 return 0;
             }
             Storage::update(static fn(array $records): array => Applications::remove($records, $values[0]), $path);
-            echo "Candidatura excluída: {$values[0]}\n";
+            writeOutput("Candidatura excluída: {$values[0]}\n");
             return 0;
 
         case 'list':
@@ -171,13 +189,13 @@ function run(array $args): int
             }
             $selected = Applications::filter($registry, $values[0] ?? 'all', $values[1] ?? '');
             if (!$selected) {
-                echo "Nenhuma candidatura encontrada.\n";
+                writeOutput("Nenhuma candidatura encontrada.\n");
             }
             foreach ($selected as $item) {
-                echo implode(' | ', [
+                writeOutput(implode(' | ', [
                     $item['id'], $item['empresa'], $item['cargo'],
                     $item['etapa'], $item['data_envio'],
-                ]) . "\n";
+                ]) . "\n");
             }
             return 0;
 
@@ -189,9 +207,9 @@ function run(array $args): int
                 if ($item['id'] !== $values[0]) {
                     continue;
                 }
-                echo "Histórico: {$item['id']}\n{$item['data_envio']} | enviada\n";
+                writeOutput("Histórico: {$item['id']}\n{$item['data_envio']} | enviada\n");
                 foreach ($item['historico'] as $event) {
-                    echo "{$event['data']} | {$event['de']} → {$event['para']}\n";
+                    writeOutput("{$event['data']} | {$event['de']} → {$event['para']}\n");
                 }
                 return 0;
             }
@@ -205,7 +223,7 @@ function run(array $args): int
             if (!$writeNote) {
                 foreach ($registry as $item) {
                     if ($item['id'] === $id) {
-                        echo $item['notas'];
+                        writeOutput($item['notas']);
                         return 0;
                     }
                 }
@@ -226,7 +244,7 @@ function run(array $args): int
                 }
                 throw new InvalidArgumentException('Candidatura não encontrada.');
             }, $path);
-            echo "Observação atualizada: $id\n";
+            writeOutput("Observação atualizada: $id\n");
             return 0;
 
         case 'overdue':
@@ -235,10 +253,10 @@ function run(array $args): int
             }
             $days = isset($values[1]) ? number($values[1], 'dias') : 14;
             $late = Applications::overdue($registry, $values[0], $days);
-            echo 'Sem atualização há pelo menos ' . $days . ' dias: ' . count($late) . "\n";
+            writeOutput('Sem atualização há pelo menos ' . $days . ' dias: ' . count($late) . "\n");
             foreach ($late as $item) {
-                echo $item['id'] . ' | ' . $item['empresa'] . ' | ' .
-                    $item['etapa'] . "\n";
+                writeOutput($item['id'] . ' | ' . $item['empresa'] . ' | ' .
+                    $item['etapa'] . "\n");
             }
             return 0;
 
@@ -249,12 +267,12 @@ function run(array $args): int
             $days = isset($values[1]) ? number($values[1], 'dias') : 14;
             $limit = isset($values[2]) ? number($values[2], 'limite') : 20;
             $followUps = Applications::followUps($registry, $values[0], $days, $limit);
-            echo 'Prioridades de retorno: ' . count($followUps) . "\n";
+            writeOutput('Prioridades de retorno: ' . count($followUps) . "\n");
             foreach ($followUps as $item) {
-                echo implode(' | ', [
+                writeOutput(implode(' | ', [
                     $item['id'], $item['empresa'], $item['cargo'], $item['etapa'],
                     $item['ultima_atualizacao'], $item['dias_sem_atualizacao'] . ' dias',
-                ]) . "\n";
+                ]) . "\n");
             }
             return 0;
 
@@ -264,7 +282,7 @@ function run(array $args): int
             }
             $days = isset($values[1]) ? number($values[1], 'dias') : 14;
             $limit = isset($values[2]) ? number($values[2], 'limite') : 20;
-            echo CsvExporter::exportFollowUps($registry, $values[0], $days, $limit);
+            writeOutput(CsvExporter::exportFollowUps($registry, $values[0], $days, $limit));
             return 0;
 
         case 'summary':
@@ -275,8 +293,8 @@ function run(array $args): int
                 $registry, $values[0], $values[1] ?? ''
             );
             $summary = Applications::summary($selected);
-            echo json_encode($summary,
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n";
+            writeOutput(json_encode($summary,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
             return 0;
 
         case 'csv':
@@ -287,11 +305,11 @@ function run(array $args): int
             $selected = Applications::filter(
                 $registry, $values[0] ?? 'all', $values[1] ?? ''
             );
-            echo CsvExporter::export($selected);
+            writeOutput(CsvExporter::export($selected));
             return 0;
 
         default:
-            throw new InvalidArgumentException('Comando desconhecido: ' . $command);
+            throw new InvalidArgumentException('Comando desconhecido. Use help.');
     }
 }
 
