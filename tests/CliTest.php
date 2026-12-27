@@ -69,6 +69,17 @@ try {
         && file_get_contents($database) === '{invalid', 'unknown command is rejected before opening catalog');
     file_put_contents($database, $original);
 
+    // A control-only query previously became an unfiltered report after trim.
+    foreach (['list', 'summary', 'csv'] as $report) {
+        foreach (["\t", "\n", "\r", "\x1B", "\u{0085}", "\u{2028}", "\u{2029}", "\xFF", "PRIVATE-FIXTURE\n"] as $query) {
+            [$exit, $stdout, $stderr] = cli([$report, 'all', $query]);
+            expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, 'PRIVATE-FIXTURE'),
+                'invalid query never emits broad report in ' . $report);
+            expectCli(file_get_contents($database) === $original, 'invalid query preserves catalog');
+        }
+        expectCli(cli([$report, 'all', '   ']) === cli([$report, 'all', '']), 'ordinary blank query remains supported');
+    }
+
     // On Linux a failed stdout must not look like a successful operation.
     if (is_file('/dev/full') || file_exists('/dev/full')) {
         foreach ([['list'], ['summary'], ['csv'], ['add', 'failed-receipt', 'Empresa Teste',

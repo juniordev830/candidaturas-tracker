@@ -288,6 +288,12 @@ final class Applications
         if (strlen($query) > 120) {
             throw new InvalidArgumentException('Consulta muito extensa.');
         }
+        // Validate before normalization: a control-only search must not turn
+        // into an unfiltered report containing every application.
+        if (preg_match('//u', $query) !== 1 ||
+            preg_match('/[\x00-\x1F\x7F-\x{009F}\x{2028}\x{2029}]/u', $query)) {
+            throw new InvalidArgumentException('Consulta contém caracteres inválidos.');
+        }
         $search = self::lowerForSearch(trim($query));
         $filtered = array_filter(
             self::validateRegistry($items),

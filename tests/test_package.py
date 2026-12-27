@@ -227,6 +227,13 @@ try {
                 "--resume-version", "portfolio-v2")
             cli(catalog, "advance", "fixture", "triagem", "2026-12-02")
             snapshot = catalog.read_bytes()
+            for report in ("list", "summary", "csv"):
+                for query in ("\t", "\n", "PRIVATE-FIXTURE\r", "\u2028"):
+                    invalid = cli(catalog, report, "all", query, ok=False)
+                    self.assertEqual(invalid.returncode, 2)
+                    self.assertEqual(invalid.stdout, "")
+                    self.assertNotIn("PRIVATE-FIXTURE", invalid.stderr)
+                    self.assertEqual(catalog.read_bytes(), snapshot)
             preview_catalog = data / "preview.json"
             preview_catalog.write_bytes(snapshot)
             entries = set(data.iterdir())
