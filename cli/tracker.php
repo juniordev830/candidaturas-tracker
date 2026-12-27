@@ -28,6 +28,7 @@ function usage(): string
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
         '  summary [ETAPA|all] [BUSCA]',
         '  csv [ETAPA|all] [BUSCA]',
+        '  verify [--strict-schema]',
         '  backup NOVO_ARQUIVO',
         '  help',
         '',
@@ -66,6 +67,15 @@ function run(array $args): int
     $values = array_slice($args, 1);
     if ($command === 'help' || $command === '--help') {
         echo usage();
+        return 0;
+    }
+
+    if ($command === 'verify') {
+        if ($values !== [] && $values !== ['--strict-schema']) {
+            throw new InvalidArgumentException('Uso: verify [--strict-schema]');
+        }
+        Storage::verify($path, $values !== []);
+        echo "Catálogo válido.\n";
         return 0;
     }
 

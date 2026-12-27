@@ -15,7 +15,7 @@ iniciais, mas não integram esta versão.
 | [main.php](main.php) | Exemplo original de transições e autoteste |
 | [cli/tracker.php](cli/tracker.php) | Argumentos, comandos e apresentação de resultados |
 | [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores |
-| [src/Storage.php](src/Storage.php) | Leitura, validação, bloqueio privado de escritores, backup e substituição do catálogo JSON |
+| [src/Storage.php](src/Storage.php) | Leitura, verificação pontual, bloqueio privado de escritores, backup e substituição do catálogo JSON |
 | [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
 | [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, projeções sem notas e salários, paginação e totais |
 | [laravel/app/Http/Middleware/RequireApiToken.php](laravel/app/Http/Middleware/RequireApiToken.php) | Autenticação de proprietário local com token |
@@ -54,3 +54,5 @@ reproduzir as verificações; a presença de um teste não prova aprovação.
 Interface Livewire e armazenamento em
 banco de dados precisam de definição de escopo e justificativa técnica antes
 de implementação. A versão local não requer essas tecnologias.
+
+`verify [--strict-schema]` exige um arquivo existente e valida uma leitura sem trava ou escrita. O modo estrito chama as mesmas verificações de caminho, metadados e serialização da edição, sem testar a futura disponibilidade da trava ou a permissão de gravação. A saída de sucesso não inclui registros.
