@@ -17,7 +17,7 @@ iniciais, mas não integram esta versão.
 | [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores |
 | [src/Storage.php](src/Storage.php) | Leitura, verificação pontual, bloqueio privado de escritores, backup e substituição do catálogo JSON |
 | [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
-| [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, projeções sem notas e salários, paginação e totais |
+| [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, validação dos parâmetros originais por rota, projeções sem notas e salários, paginação e totais |
 | [laravel/app/Http/Middleware/RequireApiToken.php](laravel/app/Http/Middleware/RequireApiToken.php) | Autenticação de proprietário local com token |
 
 ## Fluxo local
@@ -26,7 +26,9 @@ A CLI usa Applications para validar as alterações. Storage::update() adquire
 o bloqueio do arquivo auxiliar, lê o documento atual, aplica a operação, valida
 e grava em arquivo temporário antes da substituição do JSON. Leituras usam o
 catálogo sem alterações. A API Laravel lê o mesmo catálogo e não dispõe de
-rotas de escrita. CSV é emitido na saída padrão. Catálogos não regulares ou por links simbólicos são recusados; gravações também recusam catálogos com múltiplos links físicos, inclusive antes da substituição final. Consultas e backups independentes preservam o acesso aos bytes originais. Backup e atualização usam a mesma rotina de abertura de trava regular vazia, sem múltiplos links físicos e com modo 0600 em Linux. O sufixo `.lock` é reservado para travas. O diretório pai precisa ser privado e confiável.
+rotas de escrita. Antes da leitura, confere os nomes dos filtros na consulta
+original (e não no mapa que o PHP pode normalizar), recusando ambiguidades e
+parâmetros fora do contrato com HTTP 422 sem repetir os argumentos. CSV é emitido na saída padrão. Catálogos não regulares ou por links simbólicos são recusados; gravações também recusam catálogos com múltiplos links físicos, inclusive antes da substituição final. Consultas e backups independentes preservam o acesso aos bytes originais. Backup e atualização usam a mesma rotina de abertura de trava regular vazia, sem múltiplos links físicos e com modo 0600 em Linux. O sufixo `.lock` é reservado para travas. O diretório pai precisa ser privado e confiável.
 
 Consulte o [diagrama no README](README.md#mapa-de-arquitetura) e o
 [contrato HTTP](laravel/README.md).

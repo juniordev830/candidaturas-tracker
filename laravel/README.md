@@ -29,8 +29,20 @@ Gere um segredo local com `php -r 'echo bin2hex(random_bytes(32)), PHP_EOL;'` e 
 | GET | `/api/applications` | Filtros `stage`, `q`, `limit` (1–100) e `offset` (0–5000) |
 | GET | `/api/applications/summary` | Totais por etapa |
 | GET | `/api/applications/follow-ups` | `date`, `days` (1–365), `limit` (1–100) |
-| GET | `/api/applications/overdue` | `date`, `days` |
+| GET | `/api/applications/overdue` | `date`, `days`, `resumo` (0–1) |
 | GET | `/api/applications/{id}` | Consulta por ID |
+
+As consultas usam somente os nomes declarados por rota. Envie pares
+`nome=valor` separados por `&`; os nomes e valores são decodificados como
+formulário de URL (por exemplo, `q=Empresa+Fict%C3%ADcia`). Nomes repetidos
+(mesmo quando escritos com escapes diferentes), desconhecidos, normalizações
+ambíguas de PHP, notação de array, escapes inválidos, segmentos sem `=` e
+consultas acima de 4.096 bytes recebem HTTP 422 antes de ler o catálogo.
+Rotas sem filtros não aceitam parâmetros de consulta. A resposta não repete
+nomes ou valores da consulta; a autenticação continua obrigatória e a resposta
+autenticada não pode ser armazenada em cache. Não confunda `q=` (busca vazia)
+com uma consulta inválida; a busca é validada pelo domínio sem remover
+controles antes da validação.
 
 Envie o cabeçalho Bearer usando seu cliente HTTP. A mudança exige configurar o token em clientes anteriores. Esta autenticação representa um único proprietário local; não oferece contas, papéis nem isolamento entre múltiplos usuários.
 
@@ -43,7 +55,7 @@ Entradas inválidas retornam 422, formato não suportado 415 e corpos acima do l
 
 ## Verificação
 
-`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. As regressões cobrem casos válidos e inválidos, proteção de saída, limites, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
+`composer test` executa smoke tests e regressões diretamente pelo kernel HTTP. As regressões cobrem casos válidos e inválidos, filtros desconhecidos, repetidos e ambíguos detectados mesmo com catálogo inválido, proteção de saída, limites, 429 e ausência das rotas de armazenamento. Exceções do executor encerram o processo com código 1. O workflow `Laravel API` instala dependências pelo lock, executa auditoria, lista rotas e roda os testes em PHP 8.3 e 8.4. A suíte original da raiz continua no workflow existente.
 
 O bootstrap mínimo usa um executor HTTP independente; `composer test` é o comando de teste deste módulo. Não há PHPUnit nem comando `artisan test` instalado aqui.
 

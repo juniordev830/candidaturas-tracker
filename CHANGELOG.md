@@ -2,6 +2,8 @@
 
 ## Não publicado
 
+- API Laravel recusa filtros desconhecidos, repetidos ou ambíguos na consulta original antes de ler o catálogo, evitando resultados ampliados silenciosamente.
+
 - Busca da CLI recusa controles e UTF-8 inválido antes de normalizar, evitando relatórios sem filtro involuntários.
 - Diagnósticos não repetem comandos desconhecidos; falhas de escrita em stdout retornam código 2, sem repetir alterações.
 - Comando `verify [--strict-schema]` para validar catálogos e backups existentes, distinguindo ausência de um catálogo vazio, sem escrita nem exposição de registros.

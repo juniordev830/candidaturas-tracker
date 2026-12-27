@@ -12,7 +12,7 @@ CLI PHP de acompanhamento local de candidaturas com histórico, indicadores e ex
 
 `php -l main.php`; `php main.php --self-test`; `php tests/ApplicationsTest.php`; `php tests/CliTest.php`; `python3 tests/test_package.py` (Linux).
 
-Para o módulo HTTP, execute em `laravel/`: `composer install --no-interaction --prefer-dist`, `composer validate --no-check-publish`, `composer audit`, `php artisan route:list --json` e `composer test`. Use um catálogo fictício e token local também ao testar o servidor em loopback.
+Para o módulo HTTP, execute em `laravel/`: `composer install --no-interaction --prefer-dist`, `composer validate --no-check-publish`, `composer audit`, `php artisan route:list --json` e `composer test`. Use um catálogo fictício e token local também ao testar o servidor em loopback. A suíte HTTP verifica filtros desconhecidos, duplicatas codificadas, nomes com notação de array, escapes inválidos e limite da consulta. Esses casos devem retornar 422, mesmo quando o catálogo está inválido, sem eco de argumentos nem escrita de dados.
 
 Usar somente dados fictícios e registrar comandos executados com resultados no PR. A mera presença de um teste no repositório não comprova que ele passou.
 

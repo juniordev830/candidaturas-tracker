@@ -11,6 +11,38 @@ function applicationSummaryFields(array $record): array
     ]));
 }
 
+/**
+ * Parse the original form-encoded query instead of PHP's normalized bag.
+ * PHP can collapse repeated names, remove bracket suffixes or replace
+ * spaces/dots before the route sees them. Reject ambiguous filters before
+ * reading the catalogue; never include raw names or values in diagnostics.
+ * Only '&' separates parameters; percent-encoded separators remain values.
+ */
+function applicationQuery(Request $request, array $allowed): array|\Illuminate\Http\JsonResponse
+{
+    $raw = $request->server->get('QUERY_STRING', '');
+    $invalid = static fn () => response()->json(['error' => 'Parâmetros de consulta inválidos.'], 422);
+    if (!is_string($raw) || strlen($raw) > 4096) {
+        return $invalid();
+    }
+    if ($raw === '') {
+        return [];
+    }
+    $query = [];
+    foreach (explode('&', $raw) as $parameter) {
+        $parts = explode('=', $parameter, 2);
+        if (count($parts) !== 2 || preg_match('/%(?![0-9A-Fa-f]{2})/', $parameter)) {
+            return $invalid();
+        }
+        $name = urldecode($parts[0]);
+        if (!in_array($name, $allowed, true) || array_key_exists($name, $query)) {
+            return $invalid();
+        }
+        $query[$name] = urldecode($parts[1]);
+    }
+    return $query;
+}
+
 function readApplicationsRegistry()
 {
     try {
@@ -22,10 +54,14 @@ function readApplicationsRegistry()
 }
 
 Route::get('/applications', function (Request $request) {
-    $stage = $request->query('stage', 'all');
-    $query = $request->query('q', '');
-    $limitRaw = $request->query('limit', '20');
-    $offsetRaw = $request->query('offset', '0');
+    $parameters = applicationQuery($request, ['stage', 'q', 'limit', 'offset']);
+    if ($parameters instanceof \Illuminate\Http\JsonResponse) {
+        return $parameters;
+    }
+    $stage = $parameters['stage'] ?? 'all';
+    $query = $parameters['q'] ?? '';
+    $limitRaw = $parameters['limit'] ?? '20';
+    $offsetRaw = $parameters['offset'] ?? '0';
 
     if (!is_string($stage) || !is_string($query) ||
         !is_string($limitRaw) || !is_string($offsetRaw)) {
@@ -59,7 +95,11 @@ Route::get('/applications', function (Request $request) {
     ]);
 });
 
-Route::get('/applications/summary', function () {
+Route::get('/applications/summary', function (Request $request) {
+    $parameters = applicationQuery($request, []);
+    if ($parameters instanceof \Illuminate\Http\JsonResponse) {
+        return $parameters;
+    }
     $registry = readApplicationsRegistry();
     if ($registry instanceof \Illuminate\Http\JsonResponse) {
         return $registry;
@@ -68,9 +108,13 @@ Route::get('/applications/summary', function () {
 });
 
 Route::get('/applications/follow-ups', function (Request $request) {
-    $date = $request->query('date', now()->toDateString());
-    $daysRaw = $request->query('days', '14');
-    $limitRaw = $request->query('limit', '20');
+    $parameters = applicationQuery($request, ['date', 'days', 'limit']);
+    if ($parameters instanceof \Illuminate\Http\JsonResponse) {
+        return $parameters;
+    }
+    $date = $parameters['date'] ?? now()->toDateString();
+    $daysRaw = $parameters['days'] ?? '14';
+    $limitRaw = $parameters['limit'] ?? '20';
     if (!is_string($date) || !is_string($daysRaw) || !is_string($limitRaw)) {
         return response()->json(['error' => 'Parâmetros devem ser valores simples.'], 422);
     }
@@ -94,9 +138,13 @@ Route::get('/applications/follow-ups', function (Request $request) {
 });
 
 Route::get('/applications/overdue', function (Request $request) {
-    $date = $request->query('date', now()->toDateString());
-    $daysRaw = $request->query('days', '14');
-    $summary = $request->query('resumo', '0');
+    $parameters = applicationQuery($request, ['date', 'days', 'resumo']);
+    if ($parameters instanceof \Illuminate\Http\JsonResponse) {
+        return $parameters;
+    }
+    $date = $parameters['date'] ?? now()->toDateString();
+    $daysRaw = $parameters['days'] ?? '14';
+    $summary = $parameters['resumo'] ?? '0';
     if (!in_array($summary, ['0', '1'], true)) {
         return response()->json(['error' => 'resumo deve ser 0 ou 1.'], 422);
     }
@@ -131,7 +179,11 @@ Route::get('/applications/overdue', function (Request $request) {
     }
 });
 
-Route::get('/applications/{id}', function (string $id) {
+Route::get('/applications/{id}', function (Request $request, string $id) {
+    $parameters = applicationQuery($request, []);
+    if ($parameters instanceof \Illuminate\Http\JsonResponse) {
+        return $parameters;
+    }
     $registry = readApplicationsRegistry();
     if ($registry instanceof \Illuminate\Http\JsonResponse) {
         return $registry;
