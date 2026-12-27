@@ -57,6 +57,53 @@ try {
         http('GET',$path.$query,422,null,null,$auth);
     }
     $before = file_get_contents($fixture);
+    // Query syntax must be checked before reading the catalogue; PHP's
+    // parsed query bag can silently discard duplicates and normalize names.
+    $invalidQueries = [
+        '/api/applications?stag=triagem',
+        '/api/applications?stage=triagem&stage=all',
+        '/api/applications?stage=triagem&%73tage=all',
+        '/api/applications?%20stage=enviada',
+        '/api/applications?stage%00=enviada',
+        '/api/applications?stage[]=all',
+        '/api/applications?limit=1&limit=1',
+        '/api/applications?q=ficcao&obscure=PRIVATE-FIXTURE',
+        '/api/applications?stage=enviada&&q=Fict%C3%ADcia',
+        '/api/applications?stage',
+        '/api/applications?q=%ZZ',
+        '/api/applications?stage=enviada&st.age=all',
+        '/api/applications?limit%5B0%5D=1',
+        '/api/applications?q='.str_repeat('a', 4095),
+        '/api/applications/summary?stage=enviada',
+        '/api/applications/private-1?q=Fict%C3%ADcia',
+        '/api/applications/follow-ups?date=2026-11-28&days=14&days=1',
+        '/api/applications/overdue?date=2026-11-28&resum=1',
+        '/api/applications/overdue?resumo=1&resumo=0',
+    ];
+    foreach ($invalidQueries as $uri) {
+        http('GET', $uri, 422, null, fn ($r) =>
+            payload($r) === ['error'=>'Parâmetros de consulta inválidos.'] &&
+            str_contains($r->headers->get('Cache-Control'), 'no-store'), $auth);
+    }
+    file_put_contents($fixture, 'synthetic-invalid-catalogue');
+    foreach ($invalidQueries as $uri) {
+        // No catalogue parsing should take precedence over the invalid query.
+        http('GET', $uri, 422, null, fn ($r) =>
+            payload($r) === ['error'=>'Parâmetros de consulta inválidos.'], $auth);
+    }
+    if (file_get_contents($fixture) !== 'synthetic-invalid-catalogue') throw new RuntimeException('Catálogo inválido foi alterado.');
+    file_put_contents($fixture, $before);
+    Cache::store('array')->flush();
+    http('GET','/api/applications?%73tage=enviada&q=Empresa+Fict%C3%ADcia',200,null,
+        fn ($r) => payload($r)['total'] === 1,$auth);
+    http('GET','/api/applications?stage=triagem&q=Empresa%20Fict%C3%ADcia',200,null,
+        fn ($r) => payload($r)['total'] === 0,$auth);
+    http('GET','/api/applications?q=Fict%C3%ADcia%26stage%3Dtriagem',200,null,
+        fn ($r) => payload($r)['total'] === 0,$auth);
+    http('GET','/api/applications?q=',200,null,
+        fn ($r) => payload($r)['total'] === 1,$auth);
+    http('GET','/api/applications?q=%09PRIVATE-FIXTURE',422,null,
+        fn ($r) => payload($r) === ['error'=>'Consulta contém caracteres inválidos.'],$auth);
     http('GET','/api/applications?q=PRIVATE%09FIXTURE',422,null,
         fn ($r) => payload($r) === ['error'=>'Consulta contém caracteres inválidos.'],$auth);
     if (file_get_contents($fixture) !== $before) throw new RuntimeException('A consulta alterou a fonte.');

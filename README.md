@@ -18,7 +18,7 @@ A CLI altera o catálogo local. A API Laravel é opcional e usa o mesmo modelo p
 flowchart TD
   subgraph APP["Componentes do projeto"]
     CLI("Comandos de terminal e saída verificada<br/>cli/tracker.php")
-    API("API opcional de consulta<br/>laravel/routes/api.php")
+    API("API opcional · filtros declarados e não ambíguos<br/>laravel/routes/api.php")
     D("Regras, versão do currículo e validação de campos e busca<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
@@ -39,7 +39,7 @@ flowchart TD
 
 Código: [`main.php`](main.php) · [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
 
-A [API Laravel](laravel/README.md) também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto.
+A [API Laravel](laravel/README.md) rejeita nomes de filtros não declarados, repetidos ou ambíguos antes de ler o catálogo, sem repetir os argumentos no erro. Também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto.
 
 ## Funcionalidades
 
