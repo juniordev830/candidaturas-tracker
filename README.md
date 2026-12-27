@@ -19,7 +19,7 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     CLI("Comandos de terminal e saída verificada<br/>cli/tracker.php")
     API("API opcional de consulta<br/>laravel/routes/api.php")
-    D("Regras, versão do currículo e validação textual<br/>src/Applications.php")
+    D("Regras, versão do currículo e validação de campos e busca<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
     L("Transição legada e saída exclusiva privada<br/>main.php")
@@ -46,7 +46,7 @@ A [API Laravel](laravel/README.md) também permite consultar apenas contagens de
 - Cadastro de candidaturas com identificador, empresa, cargo, origem, data de envio e pretensão opcional em centavos.
 - Transições validadas: `enviada → triagem → entrevista → proposta → contratada`, com rejeição ou retirada nas etapas permitidas.
 - Associação local de um identificador de versão do currículo enviado, sem armazenar o arquivo.
-- Validação de campos textuais antes da gravação ou consulta: não aceita controles C0, DEL ou C1 em empresa, cargo e origem; as notas preservam tabulação e quebra de linha LF. Acentos e emojis válidos são aceitos.
+- Validação de campos textuais antes da gravação ou consulta: não aceita controles C0, DEL ou C1 em empresa, cargo e origem; as notas preservam tabulação e quebra de linha LF. Acentos e emojis válidos são aceitos. Os filtros de busca da CLI (`list`, `summary`, `csv`) recusam UTF-8 inválido, controles C0/C1/DEL e separadores U+2028/U+2029 antes de remover espaços; uma busca composta apenas de espaços comuns continua sem filtro. Consultas inválidas não emitem relatórios nem repetem seu conteúdo no erro.
 - Verificação de integridade de catálogo ou backup existente com `verify [--strict-schema]`, sem imprimir registros, gravar ou criar trava.
 - Prévia de exclusão por ID sem modificar o catálogo, com `remove ID --simular`: valida também o formato gravável e o limite de 1 MB após serialização.
 - Histórico cronológico das transições, consultável por ID no terminal com `history ID`.

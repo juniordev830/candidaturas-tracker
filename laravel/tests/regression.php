@@ -57,6 +57,9 @@ try {
         http('GET',$path.$query,422,null,null,$auth);
     }
     $before = file_get_contents($fixture);
+    http('GET','/api/applications?q=PRIVATE%09FIXTURE',422,null,
+        fn ($r) => payload($r) === ['error'=>'Consulta contém caracteres inválidos.'],$auth);
+    if (file_get_contents($fixture) !== $before) throw new RuntimeException('A consulta alterou a fonte.');
     http('GET','/api/applications/overdue?date=2026-11-28&resumo=1',200,null,
         fn ($r) => payload($r) === ['date'=>'2026-11-28','total'=>1,'por_etapa'=>['enviada'=>1]],$auth);
     http('GET','/api/applications/overdue?date=2026-11-01&resumo=1',200,null,

@@ -1,6 +1,8 @@
 # Histórico
 
 ## Não publicado
+
+- Busca da CLI recusa controles e UTF-8 inválido antes de normalizar, evitando relatórios sem filtro involuntários.
 - Diagnósticos não repetem comandos desconhecidos; falhas de escrita em stdout retornam código 2, sem repetir alterações.
 - Comando `verify [--strict-schema]` para validar catálogos e backups existentes, distinguindo ausência de um catálogo vazio, sem escrita nem exposição de registros.
 - A prévia de exclusão recusa catálogos com metadados desconhecidos, aliases físicos ou resultado serializado acima de 1 MB, sem escrever nem adquirir trava.

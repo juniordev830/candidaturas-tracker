@@ -119,6 +119,13 @@ ok(Applications::filter([$accented], 'all', 'AGUA') === [],
 
 ok(Applications::filter($updated)[0]['id'] === 'vaga-2', 'newest first');
 fails(static fn() => Applications::filter($updated, 'unknown'), 'unknown stage');
+// Search input must be validated before trim can turn a control-only query into all records.
+foreach (["\t", "\n", "\r", "\x00", "\x1B", "\x7F", "\u{0085}", "\u{2028}", "\u{2029}", "\xFF"] as $invalidQuery) {
+    fails(static fn() => Applications::filter($updated, 'all', $invalidQuery), 'invalid raw search rejected');
+}
+ok(Applications::filter($updated, 'all', '   ') === Applications::filter($updated), 'space-only search is still unfiltered');
+ok(Applications::filter($updated, 'all', '  vaga-2  ') === Applications::filter($updated, 'all', 'vaga-2'), 'ordinary padded query preserved');
+
 
 $removed = Applications::remove($updated, 'vaga-1');
 ok(count($removed) === 1, 'remove selected application');

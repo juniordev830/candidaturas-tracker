@@ -77,3 +77,5 @@ sistemas operacionais comprovado. A API Laravel fica fora do ZIP.
 O CLI recusa controles C0, DEL e C1 nos campos empresa, cargo e origem; notas aceitam tabulação e LF. Catálogos existentes com esses caracteres proibidos precisam ser corrigidos em uma cópia privada; erros de validação não regravam o arquivo. Acentos e emojis UTF-8 válidos continuam disponíveis.
 
 Comandos desconhecidos são rejeitados antes da abertura do catálogo, sem expor a entrada. Uma falha detectada de escrita ou descarga de stdout retorna código 2. Se o recibo de uma alteração ou backup não chegar, confira o catálogo ou destino antes de repetir: a escrita pode já ter sido concluída.
+
+Nas consultas `list`, `summary` e `csv`, a pesquisa textual aceita UTF-8 válido e espaços comuns. Controles C0/C1/DEL, U+2028/U+2029 e UTF-8 inválido são recusados antes da normalização, sem emitir relatório nem alterar o catálogo.
