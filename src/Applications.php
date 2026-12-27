@@ -36,11 +36,14 @@ final class Applications
             throw new InvalidArgumentException("Campo $field inválido.");
         }
         // Inspect raw input before trim can discard leading or trailing controls.
+        // Keep ordinary RTL letters, combining accents and joined emoji while
+        // refusing blank labels and controls that split or reorder display fields.
         $clean = trim($value);
         if ($clean === '' || preg_match('//u', $value) !== 1 ||
             mbLength($clean) > $limit ||
-            preg_match('/[\x00-\x1F\x7F-\x{009F}]/u', $value)) {
-            throw new InvalidArgumentException("Campo $field vazio, grande demais ou com controle.");
+            preg_match('/[\x00-\x1F\x7F-\x{009F}\x{061C}\x{200E}\x{200F}\x{2028}-\x{202E}\x{2066}-\x{2069}]/u', $value) ||
+            preg_match('/[\p{L}\p{N}\p{P}\p{S}]/u', $clean) !== 1) {
+            throw new InvalidArgumentException("Campo $field vazio, sem conteúdo visível, grande demais ou com controle.");
         }
         return $clean;
     }

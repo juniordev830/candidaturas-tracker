@@ -80,6 +80,30 @@ try {
         expectCli(cli([$report, 'all', '   ']) === cli([$report, 'all', '']), 'ordinary blank query remains supported');
     }
 
+
+    // Invalid display labels must never be stored or rendered as misleading records.
+    foreach (["\u{200B}", "\u{0301}\u{FE0F}", "PRIVATE-FIXTURE\u{202E}", "PRIVATE-FIXTURE\u{2028}"] as $label) {
+        foreach ([2, 3, 5] as $field) {
+            $args = ['add', 'invisible', 'Empresa Fictícia', 'Cargo Teste', '2026-10-01', 'portal'];
+            $args[$field] = $label;
+            [$exit, $stdout, $stderr] = cli($args);
+            expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, 'PRIVATE-FIXTURE'),
+                'invalid label never emits success or echoes input');
+            expectCli(file_get_contents($database) === $original, 'invalid label preserves catalog');
+        }
+        $badCatalog = json_decode($original, true, flags: JSON_THROW_ON_ERROR);
+        $badCatalog['applications'][0]['empresa'] = $label;
+        $invalid = json_encode($badCatalog, JSON_THROW_ON_ERROR);
+        file_put_contents($database, $invalid);
+        foreach (['verify', 'list', 'summary', 'csv'] as $report) {
+            [$exit, $stdout, $stderr] = cli([$report]);
+            expectCli($exit === 2 && $stdout === '' && !str_contains($stderr, 'PRIVATE-FIXTURE'),
+                'legacy invalid label never emits report');
+            expectCli(file_get_contents($database) === $invalid, 'legacy invalid label preserves bytes');
+        }
+        file_put_contents($database, $original);
+    }
+
     // On Linux a failed stdout must not look like a successful operation.
     if (is_file('/dev/full') || file_exists('/dev/full')) {
         foreach ([['list'], ['summary'], ['csv'], ['add', 'failed-receipt', 'Empresa Teste',

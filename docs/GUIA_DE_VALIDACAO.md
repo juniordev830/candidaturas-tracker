@@ -30,3 +30,5 @@ Arquivos JSON de candidaturas podem ser pessoais; manter fixtures sintéticas. N
 - [ ] Casos de fronteira estão protegidos por teste ou roteiro de validação.
 - [ ] Arquivos e saídas geradas ficam fora do versionamento, quando contêm dados privados.
 - [ ] Mudanças passam por branch e PR, sem integração automática.
+
+- Testar campos empresa, cargo e origem compostos apenas por marcas/formatos/espaços ou com controles direcionais e separadores Unicode. Cadastro, leitura e exportação devem recusar valores inválidos sem alterar o arquivo nem divulgar os valores; acentos, letras RTL e emojis com conteúdo gráfico continuam aceitos.
