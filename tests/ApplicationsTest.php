@@ -63,6 +63,19 @@ $unicode = Applications::create('unicode-ok', 'São José', 'Engenheira', '2026-
     'portal', null, 'Observação válida');
 ok(Applications::validate($unicode) === $unicode, 'valid accented UTF-8 survives validation');
 
+
+// Real labels must remain recognizable in CLI/CSV views.
+foreach (["\u{200B}", "\u{0301}\u{FE0F}", " \u{200D} ",
+    "Fictício\u{202E}", "Fictício\u{2028}", "Fictício\u{2029}", "Fictício\u{2066}"] as $bad) {
+    fails(static fn() => Applications::create('x', $bad, 'Cargo', '2026-10-01'), 'invalid company label');
+    fails(static fn() => Applications::create('x', 'Empresa', $bad, '2026-10-01'), 'invalid role label');
+    fails(static fn() => Applications::create('x', 'Empresa', 'Cargo', '2026-10-01', $bad), 'invalid source label');
+}
+foreach (["A\u{0301}", "العربية", "👩‍💻", "123", "¡!"] as $label) {
+    $entry = Applications::create('unicode-label', $label, $label, '2026-10-01', $label);
+    ok(Applications::validate($entry) === $entry, 'valid graphic Unicode label roundtrip');
+}
+
 // Validate strict state-machine transitions without changing originals.
 $screening = Applications::advance($initial, 'triagem', '2026-10-02');
 ok($screening['etapa'] === 'triagem', 'first step');

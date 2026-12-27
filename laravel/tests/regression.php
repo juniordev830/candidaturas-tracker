@@ -69,6 +69,15 @@ try {
     http('GET','/api/applications/overdue?resumo=sim',422,null,null,$auth);
     http('GET','/api/applications/overdue?resumo[]=1',422,null,null,$auth);
     if (file_get_contents($fixture) !== $before) throw new RuntimeException('O resumo alterou a fonte.');
+    foreach (["\u{200B}", "PRIVATE-FIXTURE\u{202E}", "PRIVATE-FIXTURE\u{2028}"] as $label) {
+        $invalid = json_decode($before, true, flags: JSON_THROW_ON_ERROR);
+        $invalid['applications'][0]['empresa'] = $label;
+        $badBytes = json_encode($invalid, JSON_THROW_ON_ERROR);
+        file_put_contents($fixture, $badBytes);
+        http('GET','/api/applications',500,null,fn ($r) =>
+            payload($r) === ['error'=>'Não foi possível ler o catálogo local.'],$auth);
+        if (file_get_contents($fixture) !== $badBytes) throw new RuntimeException('Catálogo inválido foi alterado.');
+    }
     $ambiguous = '{"version":2,"version":1,"applications":[],"metadata":{"private":"nota fictícia"}}';
     file_put_contents($fixture, $ambiguous);
     http('GET','/api/applications',500,null,fn ($r) => payload($r) === ['error'=>'Não foi possível ler o catálogo local.'],$auth);

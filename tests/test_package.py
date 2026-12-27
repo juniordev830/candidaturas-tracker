@@ -234,6 +234,11 @@ try {
                     self.assertEqual(invalid.stdout, "")
                     self.assertNotIn("PRIVATE-FIXTURE", invalid.stderr)
                     self.assertEqual(catalog.read_bytes(), snapshot)
+            for label in ("\u200b", "PRIVATE-FIXTURE\u202e", "PRIVATE-FIXTURE\u2028"):
+                invalid = cli(catalog, "add", "bad", label, "Cargo", "2026-12-01", ok=False)
+                self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+                self.assertNotIn("PRIVATE-FIXTURE", invalid.stderr)
+                self.assertEqual(catalog.read_bytes(), snapshot)
             preview_catalog = data / "preview.json"
             preview_catalog.write_bytes(snapshot)
             entries = set(data.iterdir())
