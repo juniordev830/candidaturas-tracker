@@ -31,6 +31,11 @@ class PackageTests(unittest.TestCase):
             before = catalog.read_bytes()
             os.link(catalog, alias)
             self.assertEqual(cli(alias, "list").returncode, 0)
+            self.assertEqual(cli(alias, "verify").returncode, 0)
+            strict = cli(alias, "verify", "--strict-schema")
+            self.assertEqual(strict.returncode, 2)
+            self.assertEqual(strict.stdout, "")
+            self.assertIn("links físicos", strict.stderr)
             self.assertEqual(cli(alias, "backup", str(backup)).returncode, 0)
             self.assertEqual(backup.read_bytes(), before)
             self.assertFalse(backup.samefile(alias))
@@ -225,6 +230,16 @@ try {
             preview_catalog = data / "preview.json"
             preview_catalog.write_bytes(snapshot)
             entries = set(data.iterdir())
+            for mode in ((), ("--strict-schema",)):
+                verified = cli(preview_catalog, "verify", *mode)
+                self.assertEqual(verified.stdout, "Catálogo válido.\n")
+                self.assertEqual(verified.stderr, "")
+                self.assertEqual(preview_catalog.read_bytes(), snapshot)
+                self.assertEqual(set(data.iterdir()), entries)
+                missing = cli(data / "missing.json", "verify", *mode, ok=False)
+                self.assertEqual(missing.returncode, 2)
+                self.assertEqual(missing.stdout, "")
+                self.assertEqual(set(data.iterdir()), entries)
             result = cli(preview_catalog, "remove", "fixture", "--simular")
             self.assertEqual(result.stdout,
                              "Simulação: 1 candidatura seria excluída; catálogo não alterado.\n")

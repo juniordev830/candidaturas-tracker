@@ -135,6 +135,23 @@ final class Storage
         }
     }
 
+    /** Validate an existing catalog snapshot without creating a lock or backup. */
+    public static function verify(?string $filename = null, bool $strictSchema = false): void
+    {
+        $path = $filename ?? self::defaultPath();
+        if ($strictSchema) {
+            self::checkDestinationName($path);
+        }
+        $body = self::readCatalogBody($path, $strictSchema);
+        if ($body === null) {
+            throw new RuntimeException('Catálogo original indisponível.');
+        }
+        $records = self::decodeCatalog($body, $strictSchema);
+        if ($strictSchema) {
+            self::encodeCatalog($records);
+        }
+    }
+
     /** Run a local read-modify-write while holding the catalog's writer lock. */
     public static function update(callable $modify, ?string $filename = null): int
     {

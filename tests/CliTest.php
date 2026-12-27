@@ -344,6 +344,46 @@ try {
         'valid ordered history list, reordered object keys and BOM continue readable');
     expectCli(file_get_contents($database) === $legacy, 'valid fixture unchanged by summary');
 
+    // A recovery check must distinguish an absent file from a valid empty catalog,
+    // without revealing records, creating a lock or writing a backup.
+    $verifyEntries = scandir($folder);
+    foreach ([['verify'], ['verify', '--strict-schema']] as $command) {
+        [$exit, $stdout, $stderr] = cli($command);
+        expectCli($exit === 0 && $stdout === "Catálogo válido.\n" && $stderr === '',
+            'verify accepts valid BOM catalog without exposing its records');
+        expectCli(file_get_contents($database) === $legacy && scandir($folder) === $verifyEntries,
+            'verification does not modify the catalog or directory entries');
+    }
+    unlink($database);
+    foreach ([['verify'], ['verify', '--strict-schema']] as $command) {
+        [$exit, $stdout, $stderr] = cli($command);
+        expectCli($exit === 2 && $stdout === '' && $stderr !== '' && !file_exists($database),
+            'verification rejects a missing catalog without creating it');
+    }
+    file_put_contents($database, '{"version":1,"applications":[]}');
+    expectCli(cli(['verify']) === [0, "Catálogo válido.\n", ''], 'verify accepts empty catalog');
+    expectCli(cli(['verify', 'unexpected'])[0] === 2, 'verify rejects unknown argument');
+    expectCli(cli(['verify', '--strict-schema', 'extra'])[0] === 2, 'verify rejects extra argument');
+    expectCli(scandir($folder) === $verifyEntries, 'verify creates no new directory entries');
+    foreach (['{"version":1,"applications":[],"applications":[]}', '{broken'] as $badCatalog) {
+        file_put_contents($database, $badCatalog);
+        foreach ([['verify'], ['verify', '--strict-schema']] as $command) {
+            [$exit, $stdout, $stderr] = cli($command);
+            expectCli($exit === 2 && $stdout === '' && $stderr !== '' &&
+                file_get_contents($database) === $badCatalog, 'verify rejects malformed and duplicate-key JSON');
+        }
+    }
+    // Verify an independent backup without a preexisting writer lock.
+    $originalDatabase = $database;
+    $database = $folder . '/verification-copy.json';
+    file_put_contents($database, $legacy);
+    $withoutLock = scandir($folder);
+    expectCli(cli(['verify', '--strict-schema'])[0] === 0 && scandir($folder) === $withoutLock &&
+        !file_exists($database . '.lock'), 'verify does not create a writer lock for an independent copy');
+    unlink($database);
+    $database = $originalDatabase;
+
+
     $withMetadata = json_encode([
         'version' => 1, 'applications' => [$withHistory], 'metadata' => ['source' => 'fixture'],
     ], JSON_THROW_ON_ERROR);
@@ -355,6 +395,12 @@ try {
     expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'campos desconhecidos'),
         'updates refuse to discard unknown catalog metadata');
     expectCli(file_get_contents($database) === $withMetadata, 'failed update leaves bytes unchanged');
+
+    expectCli(cli(['verify']) === [0, "Catálogo válido.\n", ''], 'verify accepts readable root metadata');
+    [$exit, $stdout, $stderr] = cli(['verify', '--strict-schema']);
+    expectCli($exit === 2 && $stdout === '' && str_contains($stderr, 'campos desconhecidos'),
+        'strict verification rejects metadata the writer cannot preserve');
+    expectCli(file_get_contents($database) === $withMetadata, 'strict verification preserves metadata');
 
     // Preview must reject the same catalog shape and size as an actual edit.
     $entries = scandir($folder);
@@ -374,6 +420,12 @@ try {
     expectCli(strlen($fixture) <= 1000000 && strlen($after) > 1000000, 'fixture crosses serialized limit');
     file_put_contents($database, $fixture);
     expectCli(cli(['summary'])[0] === 0, 'large compact catalog is readable');
+    expectCli(cli(['verify'])[0] === 0, 'verify accepts readable compact catalog');
+    [$exit, $stdout, $stderr] = cli(['verify', '--strict-schema']);
+    expectCli($exit === 2 && $stdout === '' && str_contains($stderr, '1 MB'),
+        'strict verification rejects oversized canonical representation');
+    expectCli(file_get_contents($database) === $fixture && scandir($folder) === $entries,
+        'strict size check leaves original and directory entries unchanged');
     foreach ([['remove', 'large-0', '--simular'], ['remove', 'large-0']] as $command) {
         [$exit, $stdout, $stderr] = cli($command);
         expectCli($exit === 2 && $stdout === '' && str_contains($stderr, '1 MB'),
@@ -518,7 +570,7 @@ try {
         && file_get_contents($database) === $damaged, 'reject preexisting controls without exposing or rewriting them');
     file_put_contents($database, $validFixture);
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview and 21 control-character regression checks passed.\n";
+    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview, verify and 21 control-character regression checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

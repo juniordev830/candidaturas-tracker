@@ -28,12 +28,25 @@ A prévia não reserva a exclusão nem verifica a trava ou permissões de grava�
 o comando `remove ID` repete a validação dentro da trava e exclui
 definitivamente. Preserve um backup privado antes de excluir.
 
+## Verificação sem exportação
+
+`php cli/tracker.php --file copia.json verify` valida um catálogo existente
+ou backup em uma leitura, sem imprimir registros, criar trava ou escrever.
+Arquivo ausente não é confundido com um catálogo vazio. O modo opcional
+`--strict-schema` também recusa nomes reservados, aliases físicos, metadados
+desconhecidos na raiz e uma representação canônica acima de 1 MB. Um backup
+com metadados preservados pode ser legível, mas não editável sem conversão.
+Código 0 indica validação bem-sucedida, código 2 indica falha; não há teste de
+permissão de escrita, trava ou garantia para uma futura edição. A verificação
+não autentica a origem nem substitui cópias de segurança privadas.
+
 ## Backup e recuperação
 
 Com o catálogo existente e um diretório privado de backups já criado:
 
 ```sh
 php cli/tracker.php --file "$HOME/.gx-candidaturas/candidaturas.json" backup "$HOME/.gx-candidaturas/copia-1.json"
+php cli/tracker.php --file "$HOME/.gx-candidaturas/copia-1.json" verify
 php cli/tracker.php --file "$HOME/.gx-candidaturas/copia-1.json" backup "$HOME/.gx-candidaturas/recuperacao.json"
 php cli/tracker.php --file "$HOME/.gx-candidaturas/recuperacao.json" list
 ```
