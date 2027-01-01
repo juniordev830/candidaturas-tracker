@@ -160,16 +160,10 @@ Route::get('/applications/overdue', function (Request $request) {
         return $registry;
     }
     try {
-        $items = Applications::overdue($registry, $date, $days);
         if ($summary === '1') {
-            $counts = [];
-            foreach ($items as $item) {
-                $stage = $item['etapa'];
-                $counts[$stage] = ($counts[$stage] ?? 0) + 1;
-            }
-            ksort($counts);
-            return response()->json(['date' => $date, 'total' => count($items), 'por_etapa' => (object) $counts]);
+            return response()->json(Applications::overdueSummary($registry, $date, $days));
         }
+        $items = Applications::overdue($registry, $date, $days);
         return response()->json([
             'date' => $date,
             'items' => array_map('applicationSummaryFields', $items),

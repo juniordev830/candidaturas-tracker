@@ -2,6 +2,16 @@
 
 ## Não publicado
 
+- Comando `summary-as-of DATA` reconstrói contagens históricas a partir de eventos registrados, sem expor dados individuais.
+
+- Empacotamento com leitura limitada a 2 MB por fonte e conferência de metadados de toda a lista antes da publicação, recusando alterações detectáveis.
+
+- Atualização pontual do lock da API Laravel: egulias/email-validator 4.0.7, league/commonmark 2.13.0 e nette/utils 4.1.7 corrigem quatro avisos de segurança; sem mudanças nas demais versões bloqueadas.
+
+- Comando `summary-period DATA_INICIAL DATA_FINAL` agrega etapas atuais por data de envio, sem identificar candidaturas nem modificar o catálogo.
+- Comando `overdue-summary DATA [DIAS]` compartilha apenas contagens de candidaturas ativas sem atualização, usando a mesma função de domínio da API opcional.
+- Datas malformadas são recusadas antes do parser de datas, inclusive NUL no parâmetro da API.
+
 - API Laravel recusa filtros desconhecidos, repetidos ou ambíguos na consulta original antes de ler o catálogo, evitando resultados ampliados silenciosamente.
 
 - Busca da CLI recusa controles e UTF-8 inválido antes de normalizar, evitando relatórios sem filtro involuntários.

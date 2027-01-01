@@ -14,19 +14,45 @@ FILES = (
 )
 
 
+MAX_SOURCE_BYTES = 2_000_000
+
+
+def signature(info):
+    return (info.st_dev, info.st_ino, info.st_mode, info.st_nlink,
+            info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def source_info(root: Path, name: str):
+    path = root / name
+    if any(p.is_symlink() for p in (path, *path.parents) if root in p.parents):
+        raise ValueError("Arquivo de distribuição inválido: " + name)
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError("Arquivo de distribuição não regular ou com links físicos: " + name)
+    if info.st_size > MAX_SOURCE_BYTES:
+        raise ValueError("Arquivo de distribuição excede 2 MB: " + name)
+    return signature(info)
+
+
 def package(root: Path, destination: Path) -> None:
     entries = {"VERSION.txt": b"1.0.2\n"}
+    snapshots = {name: source_info(root, name) for name in FILES}
     for name in FILES:
         path = root / name
-        if not path.is_file() or any(p.is_symlink() for p in (path, *path.parents) if root in p.parents):
-            raise ValueError("Arquivo de distribuição inválido: " + name)
         flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         flags |= getattr(os, "O_BINARY", 0)
         with os.fdopen(os.open(path, flags), "rb") as source:
-            info = os.fstat(source.fileno())
-            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
-                raise ValueError("Arquivo de distribuição não regular ou com links físicos: " + name)
-            entries[name] = source.read()
+            if signature(os.fstat(source.fileno())) != snapshots[name]:
+                raise ValueError("Fonte alterada durante empacotamento: " + name)
+            data = source.read(MAX_SOURCE_BYTES + 1)
+            if len(data) > MAX_SOURCE_BYTES or len(data) != snapshots[name][4]:
+                raise ValueError("Tamanho de fonte inválido: " + name)
+            if signature(os.fstat(source.fileno())) != snapshots[name]:
+                raise ValueError("Fonte alterada durante empacotamento: " + name)
+            entries[name] = data
+    for name in FILES:
+        if source_info(root, name) != snapshots[name]:
+            raise ValueError("Fonte alterada durante empacotamento: " + name)
     entries["README.md"] = entries["docs/INSTALACAO-CLI.md"]
     entries["SHA256SUMS"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(entries.items())
@@ -42,6 +68,9 @@ def package(root: Path, destination: Path) -> None:
                     archive.writestr(info, data)
             stream.flush()
             os.fsync(stream.fileno())
+        for name in FILES:
+            if source_info(root, name) != snapshots[name]:
+                raise ValueError("Fonte alterada durante empacotamento: " + name)
         os.link(temporary, destination)
     finally:
         os.unlink(temporary)

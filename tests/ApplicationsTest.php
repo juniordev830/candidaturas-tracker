@@ -48,6 +48,16 @@ ok(Applications::validate($initial) === $initial, 'validated same record');
 ok(Applications::day('2024-02-29') === '2024-02-29', 'leap year');
 fails(static fn() => Applications::day('2026-02-29'), 'invalid leap day');
 fails(static fn() => Applications::day('2026-2-1'), 'date format');
+// Malformed dates must be ordinary domain errors, not parser ValueErrors.
+foreach (["2026-10-01\0PRIVATE-FIXTURE", "2026-10-01\n", "２０２６-10-01"] as $invalidDate) {
+    try {
+        Applications::day($invalidDate);
+        ok(false, 'malformed date rejected');
+    } catch (InvalidArgumentException $error) {
+        ok($error->getMessage() === 'Data inválida: use AAAA-MM-DD.', 'private date diagnostic');
+    }
+}
+
 fails(static fn() => Applications::create('bad id', 'X', 'Dev', '2026-10-01'), 'bad id');
 fails(static fn() => Applications::create('x', ' ', 'Dev', '2026-10-01'), 'empty company');
 fails(static fn() => Applications::create('x', 'X', 'Dev', '2026-10-01', 'portal', -1), 'negative salary');
@@ -75,6 +85,24 @@ foreach (["A\u{0301}", "العربية", "👩‍💻", "123", "¡!"] as $label)
     $entry = Applications::create('unicode-label', $label, $label, '2026-10-01', $label);
     ok(Applications::validate($entry) === $entry, 'valid graphic Unicode label roundtrip');
 }
+
+// Historical snapshot is based on recorded events, including same-day transitions.
+$historic = Applications::advance(Applications::advance(example('history', '2026-12-30'),
+    'triagem', '2026-12-31'), 'entrevista', '2026-12-31');
+$future = example('future', '2027-01-01');
+$before = Applications::summaryAsOf([$historic, $future], '2026-12-30');
+ok($before['total'] === 1 && $before['por_etapa']['enviada'] === 1, 'snapshot before transitions');
+$on = Applications::summaryAsOf([$historic, $future], '2026-12-31');
+ok($on['total'] === 1 && $on['por_etapa']['entrevista'] === 1 && $on['por_etapa']['triagem'] === 0,
+    'same-day transitions use last recorded stage');
+ok(Applications::summaryAsOf([$historic, $future], '2027-01-01') === Applications::summary([$historic, $future]),
+    'snapshot after all events matches current summary');
+ok(Applications::summaryAsOf([$historic], '2026-12-29')['total'] === 0, 'before all submissions');
+fails(static fn() => Applications::summaryAsOf([$historic], '2026-02-30'), 'invalid date');
+$badFuture = $future;
+$badFuture['etapa'] = 'contratada';
+fails(static fn() => Applications::summaryAsOf([$historic, $badFuture], '2026-12-31'),
+    'validates entire registry including excluded records');
 
 // Validate strict state-machine transitions without changing originals.
 $screening = Applications::advance($initial, 'triagem', '2026-10-02');
@@ -156,6 +184,12 @@ $due = Applications::overdue([$thirdInitial, $hired, $secondScreening], '2026-11
 ok(count($due) === 2, 'only active, stale applications');
 ok(count(Applications::overdue([$initial], '2026-10-05', 14)) === 0, 'not due before interval');
 fails(static fn() => Applications::overdue([$initial], '2026-11-01', 0), 'bad due interval');
+$aggregate = Applications::overdueSummary([$thirdInitial, $hired, $secondScreening], '2026-11-01', 14);
+ok($aggregate['total'] === 2 && (array) $aggregate['por_etapa'] === ['enviada' => 1, 'triagem' => 1],
+    'aggregate omits closed items and includes stages only');
+ok(Applications::overdueSummary([$initial], '2026-10-15', 14)['total'] === 1, 'aggregate includes threshold');
+ok(Applications::overdueSummary([$initial], '2026-09-30', 14)['total'] === 0, 'aggregate excludes future');
+
 
 // Follow-ups rank only active applications without modifying the registry.
 $followUps = Applications::followUps(
@@ -292,4 +326,27 @@ ok($changed[0]['versao_curriculo'] === 'cv-v4' && $changed[0]['historico'] === [
 ok(!array_key_exists('versao_curriculo', Applications::setResumeVersion($changed, 'cv-domain', null)[0]), 'clear field instead of null');
 fails(static fn() => Applications::setResumeVersion([$labelled], 'unknown', 'cv-v5'), 'reject nonexistent application');
 ok(!str_contains(CsvExporter::export([$labelled]), 'cv-v3'), 'CSV never exposes label');
+// Submission periods are inclusive, use the current stage and validate all records.
+$periodRecords = [
+    example('earlier', '2026-09-30'),
+    Applications::advance(example('start', '2026-10-01'), 'rejeitada', '2026-11-01'),
+    example('end', '2026-10-31'),
+    example('later', '2026-11-01'),
+];
+$period = Applications::summaryPeriod($periodRecords, '2026-10-01', '2026-10-31');
+ok($period['total'] === 2 && $period['por_etapa']['rejeitada'] === 1
+    && $period['ativas'] === 1 && $period['encerradas'] === 1,
+    'inclusive period counts reflect current stages, not historical snapshot');
+ok(Applications::summaryPeriod($periodRecords, '2026-10-31', '2026-10-31')['total'] === 1,
+    'single day period');
+ok(Applications::summaryPeriod($periodRecords, '2027-01-01', '2027-01-01')['total'] === 0,
+    'empty period');
+fails(static fn() => Applications::summaryPeriod($periodRecords, '2026-10-31', '2026-10-01'),
+    'reversed period');
+fails(static fn() => Applications::summaryPeriod($periodRecords, '2026-02-30', '2026-10-31'),
+    'invalid period');
+$corrupt = $periodRecords;
+$corrupt[0]['etapa'] = 'unknown';
+fails(static fn() => Applications::summaryPeriod($corrupt, '2026-10-01', '2026-10-31'),
+    'records outside period still validated');
 echo "Application tracker: {$count} checks passed.\n";

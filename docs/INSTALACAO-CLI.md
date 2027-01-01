@@ -1,7 +1,7 @@
 # Instalação local — candidato 1.0.2
 
 Escopo: CLI PHP 8.3/8.4 em Linux; não requer Composer nem banco de dados.
-Python 3 só é necessário para montar o candidato. O empacotador recusa fontes com links simbólicos ou múltiplos links físicos; use checkout e pasta de saída confiáveis. O ZIP não inclui Laravel,
+Python 3 só é necessário para montar o candidato. O empacotador recusa fontes com links simbólicos ou múltiplos links físicos; limita cada fonte a 2 MB e confere sua identidade e metadados antes, durante e imediatamente antes da publicação. Recusa mudanças detectáveis; não é snapshot atômico. Use checkout estável e pasta de saída confiáveis. O ZIP não inclui Laravel,
 dados, exemplos de perfis, dependências instaladas ou arquivos de currículo.
 A licença do código ainda não está definida; não redistribua comercialmente
 sem autorização dos titulares.
@@ -79,3 +79,9 @@ O CLI recusa controles C0, DEL e C1 nos campos empresa, cargo e origem; notas ac
 Comandos desconhecidos são rejeitados antes da abertura do catálogo, sem expor a entrada. Uma falha detectada de escrita ou descarga de stdout retorna código 2. Se o recibo de uma alteração ou backup não chegar, confira o catálogo ou destino antes de repetir: a escrita pode já ter sido concluída.
 
 Nas consultas `list`, `summary` e `csv`, a pesquisa textual aceita UTF-8 válido e espaços comuns. Controles C0/C1/DEL, U+2028/U+2029 e UTF-8 inválido são recusados antes da normalização, sem emitir relatório nem alterar o catálogo.
+
+Para uma consulta agregada sem identificar candidaturas, execute `php cli/tracker.php --file catalogo.json overdue-summary 2026-11-28 14`. O JSON contém data, total e contagens por etapa; não altera dados.
+
+`summary-period DATA_INICIAL DATA_FINAL` retorna as mesmas contagens JSON do resumo, limitadas às candidaturas enviadas no intervalo inclusivo. As etapas são as atuais, e não uma reconstrução histórica. Datas inválidas ou invertidas são recusadas, o catálogo inteiro é validado e não há alteração de dados nem exposição de identificadores, empresas, cargos ou notas. Exemplo: `php cli/tracker.php --file catalogo.json summary-period 2026-12-01 2026-12-31`. Contagens ainda podem ser sensíveis.
+
+`summary-as-of DATA` reconstrói as contagens de etapas registradas até a data civil informada, incluindo os eventos desse dia na ordem do histórico. Exclui envios posteriores; valida todo o catálogo e não grava nem exporta registros individuais. Exemplo: `php cli/tracker.php --file catalogo.json summary-as-of 2026-12-31`. O resultado usa somente o catálogo atual e não recupera candidaturas excluídas ou alterações não registradas. Não representa decisões de contratação nem anonimização garantida.

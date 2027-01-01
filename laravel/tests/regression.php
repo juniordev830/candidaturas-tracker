@@ -57,6 +57,12 @@ try {
         http('GET',$path.$query,422,null,null,$auth);
     }
     $before = file_get_contents($fixture);
+    foreach (['overdue', 'follow-ups'] as $endpoint) {
+        http('GET', '/api/applications/'.$endpoint.'?date=2026-11-28%00PRIVATE-FIXTURE', 422, null,
+            fn ($r) => payload($r) === ['error'=>'Data inválida: use AAAA-MM-DD.'], $auth);
+    }
+    if (file_get_contents($fixture) !== $before) throw new RuntimeException('Data inválida alterou catálogo.');
+
     // Query syntax must be checked before reading the catalogue; PHP's
     // parsed query bag can silently discard duplicates and normalize names.
     $invalidQueries = [

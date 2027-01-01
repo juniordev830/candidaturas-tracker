@@ -1,6 +1,7 @@
 """Build/extract the offline CLI and exercise a disposable JSON catalog."""
 import fcntl
 import hashlib
+import json
 import os
 import runpy
 from pathlib import Path
@@ -227,6 +228,22 @@ try {
                 "--resume-version", "portfolio-v2")
             cli(catalog, "advance", "fixture", "triagem", "2026-12-02")
             snapshot = catalog.read_bytes()
+            summary = cli(catalog, "overdue-summary", "2026-12-16", "14")
+            self.assertEqual(json.loads(summary.stdout), {"date": "2026-12-16", "total": 1,
+                                                         "por_etapa": {"triagem": 1}})
+            self.assertEqual(catalog.read_bytes(), snapshot)
+            period = cli(catalog, "summary-period", "2026-12-01", "2026-12-01")
+            self.assertEqual(json.loads(period.stdout)["por_etapa"]["triagem"], 1)
+            self.assertNotIn("fixture", period.stdout)
+            self.assertEqual(json.loads(cli(catalog, "summary-period", "2026-12-02", "2026-12-31").stdout)["total"], 0)
+            invalid = cli(catalog, "summary-period", "2026-12-02", "2026-12-01", ok=False)
+            self.assertEqual((invalid.returncode, invalid.stdout), (2, ""))
+            self.assertEqual(catalog.read_bytes(), snapshot)
+            historic = cli(catalog, "summary-as-of", "2026-12-01")
+            self.assertEqual(json.loads(historic.stdout)["por_etapa"]["enviada"], 1)
+            self.assertNotIn("fixture", historic.stdout)
+            self.assertEqual(json.loads(cli(catalog, "summary-as-of", "2026-12-02").stdout)["por_etapa"]["triagem"], 1)
+            self.assertEqual(catalog.read_bytes(), snapshot)
             for report in ("list", "summary", "csv"):
                 for query in ("\t", "\n", "PRIVATE-FIXTURE\r", "\u2028"):
                     invalid = cli(catalog, report, "all", query, ok=False)
