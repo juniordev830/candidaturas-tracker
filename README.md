@@ -19,11 +19,14 @@ flowchart TD
   subgraph APP["Componentes do projeto"]
     CLI("Comandos de terminal e saída verificada<br/>cli/tracker.php")
     API("API opcional · filtros declarados e não ambíguos<br/>laravel/routes/api.php")
-    D("Regras, versão do currículo e validação de campos e busca<br/>src/Applications.php")
+    D("Regras, versão do currículo e validação de datas, campos, busca e resumos por período e data histórica<br/>src/Applications.php")
     S("Persistência JSON e trava vazia privada<br/>Recusa aliases em gravação · src/Storage.php")
     C("Exportação CSV<br/>src/CsvExporter.php")
     L("Transição legada e saída exclusiva privada<br/>main.php")
     O("Novo JSON independente")
+    P("Empacotador Python · fontes limitadas e conferidas<br/>scripts/package_cli.py")
+    Z("ZIP CLI · manifesto SHA-256")
+    P -->|"publicação exclusiva"| Z
     L -->|"publica sem sobrescrever"| O
     CLI -->|"valida valores e transições"| D
     CLI -->|"consulta, verifica snapshot ou atualiza"| S
@@ -33,13 +36,13 @@ flowchart TD
     S -->|"valida registros"| D
   end
   classDef card fill:#f1f3ff,stroke:#8b80ad,color:#222440;
-  class CLI,API,D,S,C,L,O card;
+  class CLI,API,D,S,C,L,O,P,Z card;
   style APP fill:#e4e8fb,stroke:#9b8cba,color:#232642;
 ```
 
 Código: [`main.php`](main.php) · [`cli/tracker.php`](cli/tracker.php) · [`laravel/routes/api.php`](laravel/routes/api.php) · [`src/Applications.php`](src/Applications.php) · [`src/Storage.php`](src/Storage.php) · [`src/CsvExporter.php`](src/CsvExporter.php).
 
-A [API Laravel](laravel/README.md) rejeita nomes de filtros não declarados, repetidos ou ambíguos antes de ler o catálogo, sem repetir os argumentos no erro. Também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto.
+A [API Laravel](laravel/README.md) rejeita nomes de filtros não declarados, repetidos ou ambíguos antes de ler o catálogo, sem repetir os argumentos no erro. Também permite consultar apenas contagens de candidaturas sem atualização: `GET /api/applications/overdue?date=2026-11-28&days=14&resumo=1`. Com o token configurado, retorna total e distribuição por etapa, sem empresas, cargos, IDs, histórico ou valores. O catálogo original permanece intacto. Datas malformadas, inclusive com byte NUL codificado, retornam erro de validação HTTP 422 sem revelar o valor recebido.
 
 ## Funcionalidades
 
@@ -135,7 +138,15 @@ de edição, campos da raiz e o limite de 1 MB do JSON canônico. Não verifica
 trava, permissão de gravação ou alterações futuras: é uma validação pontual,
 sem escrita. Consulte o [guia de instalação e recuperação](docs/INSTALACAO-CLI.md).
 
+O comando `overdue-summary DATA [DIAS]` exporta apenas a data de referência, o total de candidaturas ativas sem atualização e a distribuição por etapa, em JSON, usando a mesma regra de `overdue` e da API Laravel com `resumo=1`. A janela é de 1–365 dias (padrão 14); não inclui candidaturas encerradas ou atualizações posteriores à data informada. Quando não houver resultados, retorna total zero e um objeto de etapas vazio. Não expõe nomes, cargos, IDs, notas, histórico ou valores e não modifica o catálogo.
+
 O comando `summary [ETAPA|all] [BUSCA]` retorna os indicadores em JSON para os mesmos filtros de `list`. Sem argumentos, mostra o catálogo completo; sem resultados, retorna os indicadores zerados. Use `all` para buscar em todas as etapas. O comando não altera o catálogo.
+
+`summary-period DATA_INICIAL DATA_FINAL` retorna as mesmas contagens JSON do resumo, limitadas às candidaturas enviadas no intervalo inclusivo. As etapas são as atuais, e não uma reconstrução histórica. Datas inválidas ou invertidas são recusadas, o catálogo inteiro é validado e não há alteração de dados nem exposição de identificadores, empresas, cargos ou notas. Exemplo: `php cli/tracker.php --file catalogo.json summary-period 2026-12-01 2026-12-31`. Contagens ainda podem ser sensíveis.
+
+`summary-as-of DATA` reconstrói as contagens de etapas registradas até a data civil informada, incluindo os eventos desse dia na ordem do histórico. Exclui envios posteriores; valida todo o catálogo e não grava nem exporta registros individuais. Exemplo: `php cli/tracker.php --file catalogo.json summary-as-of 2026-12-31`. O resultado usa somente o catálogo atual e não recupera candidaturas excluídas ou alterações não registradas. Não representa decisões de contratação nem anonimização garantida.
+
+
 
 O valor `300000` significa **R$ 3.000,00** em centavos, e não uma garantia de salário. A CLI aceita zeros à esquerda em valores e contagens, sempre em base dez. O comando `csv [ETAPA|all] [BUSCA]` exporta apenas as candidaturas que combinam com o filtro, com cabeçalho mesmo quando não há resultados. A exportação reutiliza a busca de `list` e protege células que poderiam ser interpretadas como fórmulas por planilhas. O arquivo CSV pode conter dados de vagas e empresas; mantenha-o privado.
 
@@ -174,7 +185,7 @@ O sistema valida até **5.000 candidaturas**, **100 eventos por candidatura** e 
 
 ## Preparação para distribuição comercial
 
-O CLI é executável localmente sem Composer. O empacotador do candidato exige arquivos fonte regulares sem links simbólicos ou múltiplos links físicos, em checkout confiável. O candidato 1.0.2 possui [pacote ZIP reproduzível, instalação, backup e recuperação](docs/INSTALACAO-CLI.md) e [histórico de versões](CHANGELOG.md). Ainda não é release comercial: falta a definição de licença do projeto (nenhum arquivo de licença declarado), validação de outras plataformas e revisão da proteção operacional dos dados pessoais em texto claro. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
+O CLI é executável localmente sem Composer. O empacotador do candidato exige arquivos fonte regulares sem links simbólicos ou múltiplos links físicos, em checkout confiável. Limita cada fonte a 2 MB e recusa alterações detectáveis durante a montagem. Não é um snapshot atômico: mantenha a árvore estável. O candidato 1.0.2 possui [pacote ZIP reproduzível, instalação, backup e recuperação](docs/INSTALACAO-CLI.md) e [histórico de versões](CHANGELOG.md). Ainda não é release comercial: falta a definição de licença do projeto (nenhum arquivo de licença declarado), validação de outras plataformas e revisão da proteção operacional dos dados pessoais em texto claro. A API opcional exige instalação das dependências bloqueadas pelo Composer e token local; exposição externa não faz parte do escopo atual.
 
 ## API reutilizável
 
@@ -215,6 +226,8 @@ Mantido por [João Junior](https://github.com/juniordev830).
 ## API HTTP opcional com Laravel 13
 
 O diretório [`laravel/`](laravel/README.md) contém uma API HTTP **somente leitura** que reutiliza `GX\\Applications\\Applications` e `Storage` do domínio PHP existente. Ela não substitui a CLI, não grava nem altera candidaturas e não expõe observações, pretensão salarial ou versão do currículo. Requer PHP 8.3+ e Composer 2. Execute em loopback (`127.0.0.1`), configure `GX_APPLICATIONS_FILE` para apontar ao mesmo catálogo JSON usado pela CLI e consulte `laravel/README.md` para rotas e testes. Configure `LOCAL_API_TOKEN` e envie `Authorization: Bearer <token>`; a API é para um único proprietário local. Não a publique na internet nesta versão.
+
+Antes de executar a API opcional, instale as versões do lock com `composer install` e confira as dependências com `composer audit --locked` no diretório `laravel/`. A CLI não depende desses pacotes.
 
 ## Integração Laravel 13
 

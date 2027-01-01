@@ -32,6 +32,7 @@ function cli(array $args, string $input = ''): array
 
 function expectCli(bool $value, string $message): void
 {
+    $GLOBALS['cliCheckCount'] = ($GLOBALS['cliCheckCount'] ?? 0) + 1;
     if (!$value) {
         throw new RuntimeException('CLI test failed: ' . $message);
     }
@@ -56,6 +57,45 @@ try {
         '2026-10-01', 'portal', '000' . str_repeat('9', 30)]);
     expectCli($exit === 2 && $output === '' && file_get_contents($database) === $original,
         'padding does not bypass overflow validation or mutate the catalog');
+
+    // Inclusive submission-date report: only counts, never record metadata.
+    foreach ([
+        ['2026-10-01', '2026-10-01', 1],
+        ['2026-09-30', '2026-10-02', 1],
+        ['2026-10-02', '2026-10-31', 0],
+    ] as [$start, $end, $total]) {
+        [$status, $json, $errors] = cli(['summary-period', $start, $end]);
+        expectCli($status === 0 && $errors === '', 'period report succeeds');
+        $report = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        expectCli($report['total'] === $total && $report['por_etapa']['enviada'] === $total
+            && $report['ativas'] === $total && $report['encerradas'] === 0,
+            'inclusive period counts');
+        expectCli(!str_contains($json, 'Empresa Fictícia') && !str_contains($json, 'zerado')
+            && file_get_contents($database) === $original, 'private and read-only period');
+    }
+    foreach ([['2026-10-02', '2026-10-01'], ['2026-02-30', '2026-10-01'], ['2026-10-01'],
+        ['2026-10-01', '2026-10-02', 'extra']] as $dates) {
+        [$status, $json] = cli(['summary-period', ...$dates]);
+        expectCli($status === 2 && $json === '' && file_get_contents($database) === $original,
+            'invalid period fails without partial output or mutation');
+    }
+
+    foreach ([
+        ['2026-09-30', 0], ['2026-10-01', 1], ['2027-01-01', 1],
+    ] as [$date, $total]) {
+        [$status, $output, $errors] = cli(['summary-as-of', $date]);
+        expectCli($status === 0 && $errors === '', 'snapshot CLI succeeds');
+        $report = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
+        expectCli($report['total'] === $total && $report['por_etapa']['enviada'] === $total,
+            'snapshot inclusive count');
+        expectCli(!str_contains($output, 'zerado') && !str_contains($output, 'Empresa Fictícia')
+            && file_get_contents($database) === $original, 'snapshot output private and read-only');
+    }
+    foreach ([[], ['2026-02-30'], ['2026-10-01', 'extra']] as $dates) {
+        [$status, $output] = cli(['summary-as-of', ...$dates]);
+        expectCli($status === 2 && $output === '' && file_get_contents($database) === $original,
+            'invalid snapshot invocation preserves catalog');
+    }
 
     // Unknown command tokens may contain private text or terminal escapes.
     $unknown = "PRIVATE-FIXTURE\x1B[2J";
@@ -226,6 +266,26 @@ try {
 
     [$exit, $text] = cli(['overdue', '2026-11-01', '14']);
     expectCli($exit === 0 && str_contains($text, '2'), 'stale active applications');
+
+    // The aggregate overdue report can be shared without exposing applications.
+    $beforeOverdueSummary = file_get_contents($database);
+    [$exit, $text, $errors] = cli(['overdue-summary', '2026-11-01']);
+    expectCli($exit === 0 && $errors === '', 'aggregate overdue report succeeds');
+    expectCli(json_decode($text, true, 32, JSON_THROW_ON_ERROR) === [
+        'date' => '2026-11-01', 'total' => 2,
+        'por_etapa' => ['entrevista' => 1, 'enviada' => 1],
+    ], 'aggregate contains only date and counts');
+    expectCli(cli(['overdue-summary', '2026-11-01', '014']) === [$exit, $text, $errors],
+        'aggregate accepts padded decimal window');
+    [$exit, $text, $errors] = cli(['overdue-summary', '2026-10-01']);
+    expectCli($exit === 0 && $errors === '' && str_contains($text, '"por_etapa": {}')
+        && json_decode($text, true, 32, JSON_THROW_ON_ERROR)['total'] === 0, 'aggregate empty stage object');
+    foreach ([[], ['2026-02-30'], ['2026-11-01', '0'], ['2026-11-01', '366'],
+        ['2026-11-01', '14', 'extra']] as $args) {
+        [$exit, $text, $errors] = cli(['overdue-summary', ...$args]);
+        expectCli($exit === 2 && $text === '' && $errors !== '', 'aggregate rejects invalid arguments');
+    }
+    expectCli(file_get_contents($database) === $beforeOverdueSummary, 'aggregate preserves catalog bytes');
 
     [$exit, $text] = cli(['followup', '2026-11-01', '14', '1']);
     expectCli($exit === 0 && str_contains($text, 'Prioridades de retorno: 1'),
@@ -644,7 +704,7 @@ try {
         && file_get_contents($database) === $damaged, 'reject preexisting controls without exposing or rewriting them');
     file_put_contents($database, $validFixture);
 
-    echo "CLI: 34 existing scenarios, 22 resume-version checks, duplicate-key, byte-limit, private-path, removal preview, verify, 21 control-character regression checks, private command diagnostics and output failure checks passed.\n";
+    echo "CLI: {$GLOBALS['cliCheckCount']} checks passed.\n";
 } finally {
     @unlink($database . ".lock");
     @unlink($database);

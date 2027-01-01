@@ -23,6 +23,10 @@ final class Applications
 
     public static function day(string $value): string
     {
+        // Reject malformed bytes before DateTime can throw a ValueError (e.g. NUL).
+        if (preg_match('/\A[0-9]{4}-[0-9]{2}-[0-9]{2}\z/', $value) !== 1) {
+            throw new InvalidArgumentException('Data inválida: use AAAA-MM-DD.');
+        }
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
         if ($date === false || $date->format('Y-m-d') !== $value) {
             throw new InvalidArgumentException('Data inválida: use AAAA-MM-DD.');
@@ -346,6 +350,22 @@ final class Applications
     }
 
     /**
+     * Aggregate the overdue selection without exposing record details.
+     * Empty counts remain a JSON object, consistent with the HTTP contract.
+     */
+    public static function overdueSummary(array $items, string $today, int $afterDays = 14): array
+    {
+        $overdue = self::overdue($items, $today, $afterDays);
+        $counts = [];
+        foreach ($overdue as $item) {
+            $stage = $item['etapa'];
+            $counts[$stage] = ($counts[$stage] ?? 0) + 1;
+        }
+        ksort($counts);
+        return ['date' => $today, 'total' => count($overdue), 'por_etapa' => (object) $counts];
+    }
+
+    /**
      * Rank active applications that need a manual follow-up.
      *
      * Each result deliberately exposes only the details needed for a local
@@ -397,6 +417,40 @@ final class Applications
         return array_slice($result, 0, $limit);
     }
 
+    /** Aggregate applications submitted within inclusive dates, using their current stages. */
+    public static function summaryPeriod(array $items, string $start, string $end): array
+    {
+        self::day($start);
+        self::day($end);
+        if ($start > $end) {
+            throw new InvalidArgumentException('Data inicial posterior à data final.');
+        }
+        $selected = array_values(array_filter(self::validateRegistry($items),
+            static fn(array $item): bool => $item['data_envio'] >= $start && $item['data_envio'] <= $end));
+        return self::summary($selected);
+    }
+
+    /** Aggregate the recorded stages on a given civil day, inclusive of same-day events. */
+    public static function summaryAsOf(array $items, string $date): array
+    {
+        self::day($date);
+        $counts = array_fill_keys(array_keys(self::TRANSITIONS), 0);
+        foreach (self::validateRegistry($items) as $record) {
+            if ($record['data_envio'] > $date) {
+                continue;
+            }
+            $stage = 'enviada';
+            foreach ($record['historico'] as $event) {
+                if ($event['data'] > $date) {
+                    break;
+                }
+                $stage = $event['para'];
+            }
+            $counts[$stage]++;
+        }
+        return self::summaryCounts($counts);
+    }
+
     public static function summary(array $items): array
     {
         $registry = self::validateRegistry($items);
@@ -404,8 +458,14 @@ final class Applications
         foreach ($registry as $record) {
             $counts[$record['etapa']]++;
         }
+        return self::summaryCounts($counts);
+    }
+
+    /** @param array<string,int> $counts */
+    private static function summaryCounts(array $counts): array
+    {
         return [
-            'total' => count($registry),
+            'total' => array_sum($counts),
             'por_etapa' => $counts,
             'ativas' => $counts['enviada'] + $counts['triagem'] +
                 $counts['entrevista'] + $counts['proposta'],

@@ -26,5 +26,6 @@ jobs:
         with:
           php-version: ${{ matrix.php }}
           coverage: none
+      - run: python3 tests/test_package_integrity.py
       - run: python3 tests/test_package.py
       - run: php main.php --self-test && php tests/ApplicationsTest.php && php tests/CliTest.php

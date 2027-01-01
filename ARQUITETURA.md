@@ -12,9 +12,10 @@ iniciais, mas não integram esta versão.
 
 | Componente | Responsabilidade |
 | --- | --- |
+| [scripts/package_cli.py](scripts/package_cli.py) | Montagem determinística com allowlist, limite de 2 MB por fonte e verificação de alterações detectáveis; saída exclusiva |
 | [main.php](main.php) | Exemplo original de transições e autoteste |
 | [cli/tracker.php](cli/tracker.php) | Argumentos, comandos e apresentação de resultados |
-| [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores |
+| [src/Applications.php](src/Applications.php) | Cadastro, validação, associação de versão do currículo, transições, histórico, filtros, atrasos e indicadores por período inclusivo e situação histórica pelas transições |
 | [src/Storage.php](src/Storage.php) | Leitura, verificação pontual, bloqueio privado de escritores, backup e substituição do catálogo JSON |
 | [src/CsvExporter.php](src/CsvExporter.php) | Exportação CSV com proteção contra fórmulas |
 | [laravel/routes/api.php](laravel/routes/api.php) | Consultas HTTP, validação dos parâmetros originais por rota, projeções sem notas e salários, paginação e totais |

@@ -24,9 +24,12 @@ function usage(): string
         '  history ID',
         '  note ID [--stdin]',
         '  overdue AAAA-MM-DD [DIAS]',
+        '  overdue-summary AAAA-MM-DD [DIAS]',
         '  followup AAAA-MM-DD [DIAS] [LIMITE]',
         '  followup-csv AAAA-MM-DD [DIAS] [LIMITE]',
         '  summary [ETAPA|all] [BUSCA]',
+        '  summary-period DATA_INICIAL DATA_FINAL',
+        '  summary-as-of DATA',
         '  csv [ETAPA|all] [BUSCA]',
         '  verify [--strict-schema]',
         '  backup NOVO_ARQUIVO',
@@ -83,7 +86,7 @@ function run(array $args): int
     }
 
     if (!in_array($command, ['add', 'resume-version', 'advance', 'remove', 'list',
-        'history', 'note', 'overdue', 'followup', 'followup-csv', 'summary', 'csv',
+        'history', 'note', 'overdue', 'overdue-summary', 'followup', 'followup-csv', 'summary', 'summary-period', 'summary-as-of', 'csv',
         'verify', 'backup'], true)) {
         throw new InvalidArgumentException('Comando desconhecido. Use help.');
     }
@@ -260,6 +263,16 @@ function run(array $args): int
             }
             return 0;
 
+        case 'overdue-summary':
+            if (count($values) < 1 || count($values) > 2) {
+                throw new InvalidArgumentException('Uso: overdue-summary DATA [DIAS]');
+            }
+            $days = isset($values[1]) ? number($values[1], 'dias') : 14;
+            $summary = Applications::overdueSummary($registry, $values[0], $days);
+            writeOutput(json_encode($summary,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
+            return 0;
+
         case 'followup':
             if (count($values) < 1 || count($values) > 3) {
                 throw new InvalidArgumentException('Uso: followup DATA [DIAS] [LIMITE]');
@@ -283,6 +296,24 @@ function run(array $args): int
             $days = isset($values[1]) ? number($values[1], 'dias') : 14;
             $limit = isset($values[2]) ? number($values[2], 'limite') : 20;
             writeOutput(CsvExporter::exportFollowUps($registry, $values[0], $days, $limit));
+            return 0;
+
+        case 'summary-as-of':
+            if (count($values) !== 1) {
+                throw new InvalidArgumentException('Uso: summary-as-of DATA');
+            }
+            $summary = Applications::summaryAsOf($registry, $values[0]);
+            writeOutput(json_encode($summary,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
+            return 0;
+
+        case 'summary-period':
+            if (count($values) !== 2) {
+                throw new InvalidArgumentException('Uso: summary-period DATA_INICIAL DATA_FINAL');
+            }
+            $summary = Applications::summaryPeriod($registry, $values[0], $values[1]);
+            writeOutput(json_encode($summary,
+                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . "\n");
             return 0;
 
         case 'summary':
